@@ -1496,6 +1496,26 @@ function togglePause(){
   if(race.state==='paused'){race.state=race._prev||'racing';$('pausemodal').classList.add('hidden');}
   else{race._prev=race.state;race.state='paused';$('pausemodal').classList.remove('hidden');}
 }
+function handleCrossing(car,prev,next){
+  if(race.state!=='racing'||race.mode==='free')return;
+  const fwd=(prev>N_ROAD*0.72&&next<N_ROAD*0.28);
+  const back=(prev<N_ROAD*0.28&&next>N_ROAD*0.72);
+  if(fwd){
+    if(car===player){
+      const lapTime=race.time-race.lapStart;
+      car.lapTimes.push(lapTime);
+      if(race.best==null||lapTime<race.best)race.best=lapTime;
+      car.bestLap=race.best;
+      race.lapStart=race.time;
+      car.lap++;
+      if(car.lap>race.laps){car.finishTime=race.time;car.finished=true;endRace();return;}
+      toast('LAP '+car.lap,'last '+fmtTime(lapTime),1.4);
+    }else{
+      car.lap++;
+    }
+  }
+  if(back&&car===player&&car.lap>1){car.lap--;race.lapStart=race.time;}
+}
 function updateRaceLogic(dt){
   if(race.state==='countdown'){
     race._cd-=dt;
@@ -1508,26 +1528,11 @@ function updateRaceLogic(dt){
   race.time+=dt;
   if(race.mode==='free')return;
 
-  // lap / checkpoint tracking
-  const nr=nearestRoad(player.pos.x,player.pos.z);
-  if(nr){
-    const idx=nr.i,prev=player.roadIdx;
-    const crossingForward=(prev>N_ROAD*0.72&&idx<N_ROAD*0.28);
-    const crossingBack=(prev<N_ROAD*0.28&&idx>N_ROAD*0.72);
-    if(crossingForward){
-      const lapTime=race.time-race.lapStart;
-      player.lapTimes.push(lapTime);
-      if(race.best==null||lapTime<race.best)race.best=lapTime;
-      player.bestLap=race.best;
-      race.lapStart=race.time;
-      player.lap++;
-      if(player.lap>race.laps){player.finishTime=race.time;player.finished=true;endRace();return;}
-      toast('LAP '+player.lap,'last '+fmtTime(lapTime),1.4);
-    }
-    if(crossingBack&&player.lap>1){player.lap--;race.lapStart=race.time;}
-    player.roadIdx=idx;
-    const sector=Math.floor(roadT[idx]/ROAD_LEN*CHECKPOINTS);
-    if(sector!==race.checkpoint){race.checkpoint=sector;}
+  // sector marker
+  const nrS=nearestRoad(player.pos.x,player.pos.z);
+  if(nrS){
+    const sector=Math.floor(roadT[nrS.i]/ROAD_LEN*CHECKPOINTS);
+    if(sector!==race.checkpoint)race.checkpoint=sector;
   }
   // standings
   const me=carProgress(player);
@@ -1561,7 +1566,7 @@ function stepWorld(dt){
     c.update(dt,groundNormal);
     const nr=nearestRoad(c.pos.x,c.pos.z);
     if(nr)c.roadIdx=nr.i;
-    if(c!==player&&prevIdx>N_ROAD*0.72&&c.roadIdx<N_ROAD*0.28)c.lap++;
+    if(prevIdx!==c.roadIdx)handleCrossing(c,prevIdx,c.roadIdx);
     if(race.state==='countdown'){c.vel.set(0,0,0);c.vy=0;}
     // hard terrain crash: steep uphill at speed
     if(c.grounded&&c.speed>10){
