@@ -164,16 +164,20 @@ kbd{background:#1b2838;border:1px solid #2b3f57;border-radius:5px;padding:1px 6p
 <div id="menu" class="hidden">
   <div class="wrap">
     <div class="brand"><b>ALPINE ASCENT</b><span>mountain racing</span></div>
+    <div class="tagline" id="wallet">Coins 0 · best drift 0</div>
     <div class="tagline">Open-world mountain circuit. Hairpins, tunnels and long downhill runs. Pick a car, pick a mode, and go.</div>
     <div class="section-label">Car</div>
     <div class="cars" id="carlist"></div>
     <div class="section-label">Paint</div>
     <div class="opts" id="paintlist"></div>
+    <div class="section-label">Garage</div>
+    <div class="opts" id="garagelist"></div>
     <div class="section-label">Mode</div>
     <div class="modes" id="modelist">
       <div class="mode sel" data-mode="race"><b>Race</b><small>3 laps vs 3 rivals</small></div>
       <div class="mode" data-mode="time"><b>Time trial</b><small>Beat the clock</small></div>
       <div class="mode" data-mode="free"><b>Free roam</b><small>Explore the mountain</small></div>
+      <div class="mode" data-mode="drift"><b>Drift</b><small>90s score attack</small></div>
     </div>
     <div class="section-label">Conditions</div>
     <div class="opts" id="condlist">
@@ -888,14 +892,25 @@ const CAR_SPECS=[
    eng:{type:'triangle',f:0.72,sub:0.85,growl:0.13,bright:0.70,q:2.6},desc:'Climbs anything'}
 ];
 
-function buildCarModel(spec){
+/* ---------- garage, coins, rewards ---------- */
+const RIM_COLORS=[0xb9c2cc,0xd8b24a,0x2b2f36,0xe8eef4];
+const NEON_COLORS=[0x39d0ff,0xff3ea5,0x39ff88];
+let garage={rims:0,wing:1,neon:0};
+try{garage=Object.assign(garage,JSON.parse(localStorage.getItem('garage')||'{}'));}catch(e){}
+let coins=parseInt(localStorage.getItem('coins')||'0',10)||0;
+let bestDrift=parseInt(localStorage.getItem('bestDrift')||'0',10)||0;
+function saveGarage(){try{localStorage.setItem('garage',JSON.stringify(garage));}catch(e){}}
+function saveCoins(){try{localStorage.setItem('coins',String(coins));localStorage.setItem('bestDrift',String(bestDrift));}catch(e){}}
+function garageOpts(){return {rims:garage.rims,wing:!!garage.wing,neon:garage.neon};}
+function buildCarModel(spec,opts){
+  const O=opts||{};
   const g=new THREE.Group();
   const bodyMat=new THREE.MeshStandardMaterial({color:spec.color,metalness:0.75,roughness:0.28,
     envMapIntensity:1.0});
   const darkMat=new THREE.MeshStandardMaterial({color:0x14181d,metalness:0.5,roughness:0.5});
   const glassMat=new THREE.MeshStandardMaterial({color:0x0d1a24,metalness:0.9,roughness:0.08,transparent:true,opacity:0.72});
   const tireMat=new THREE.MeshStandardMaterial({color:0x101215,roughness:0.95});
-  const rimMat=new THREE.MeshStandardMaterial({color:0xb9c2cc,metalness:0.95,roughness:0.22});
+  const rimMat=new THREE.MeshStandardMaterial({color:RIM_COLORS[O.rims||0]||0xb9c2cc,metalness:0.95,roughness:0.22});
 
   // lower body — tapered box
   const lower=new THREE.BoxGeometry(1.94,0.62,4.5,1,1,1);
@@ -943,7 +958,7 @@ function buildCarModel(spec){
   const tailPanel=new THREE.Mesh(new THREE.BoxGeometry(1.62,0.34,0.12),darkMat);
   tailPanel.position.set(0,0.86,-2.2);g.add(tailPanel);
   const wing=new THREE.Mesh(new THREE.BoxGeometry(1.7,0.07,0.42),darkMat);
-  wing.position.set(0,1.28,-2.0);g.add(wing);
+  wing.position.set(0,1.28,-2.0);wing.visible=(O.wing!==false);g.add(wing);
   for(const s of [1,-1]){
     const stand=new THREE.Mesh(new THREE.BoxGeometry(0.08,0.28,0.3),darkMat);
     stand.position.set(0.66*s,1.12,-2.0);g.add(stand);
@@ -1010,13 +1025,20 @@ function buildCarModel(spec){
   }
 
   g.userData={headlights,brakeLights,beam,wheels,flames};
+  if(O.neon){
+    const nc=NEON_COLORS[(O.neon-1)%NEON_COLORS.length]||0x39d0ff;
+    const glow=new THREE.Mesh(new THREE.PlaneGeometry(2.3,4.7),
+      new THREE.MeshBasicMaterial({color:nc,transparent:true,opacity:0.32,depthWrite:false}));
+    glow.rotation.x=-Math.PI/2;glow.position.y=0.05;g.add(glow);
+    const nl=new THREE.PointLight(nc,1.4,7);nl.position.set(0,0.3,0);g.add(nl);
+  }
   return g;
 }
 
 class Car{
   constructor(spec,isAI){
     this.spec=spec;this.isAI=!!isAI;
-    this.mesh=buildCarModel(spec);
+    this.mesh=buildCarModel(spec,spec.__opts||null);
     scene.add(this.mesh);
     this.pos=new THREE.Vector3();
     this.vel=new THREE.Vector3();
@@ -1699,7 +1721,12 @@ function updateHUD(dt){
   $('nitrobar').style.width=clamp((player.nitro!==undefined?player.nitro:1)*100,0,100)+'%';
   const prog=(player.roadIdx||0)/N_ROAD*100;
   $('progbar').style.width=clamp(prog,0,100)+'%';
-  if(race.mode==='free'){
+  if(race.mode==='drift'){
+    $('lapnum').textContent='DRIFT';
+    $('laptime').textContent=Math.round(race.driftScore||0)+' pts';
+    $('posnum').textContent=Math.max(0,Math.ceil(race.driftTime-race.time))+'s';
+    $('bestlap').textContent='best '+bestDrift;
+  }else if(race.mode==='free'){
     $('lapnum').textContent='FREE';
     $('laptime').textContent='no timer';
     $('posnum').textContent='—';
@@ -1726,6 +1753,28 @@ function toast(text,sub,dur=1.1){
 let selectedCar=CAR_SPECS[0],selectedMode='race',selectedCond='day',selectedColor=null;
 const PAINTS=[0xd93b2b,0xf0c22b,0x2f7d4f,0x1fb6d8,0x2b56d9,0xe8eef4,0x1b1f24,0xb03ad6];
 const GRID=[[0,0],[0,-7],[0,7],[0,-14]];
+const GARAGE_DEFS=[
+  {k:'rims',label:'Rims',vals:[['Silver',0],['Gold',1],['Black',2],['White',3]]},
+  {k:'wing',label:'Spoiler',vals:[['On',1],['Off',0]]},
+  {k:'neon',label:'Neon',vals:[['Off',0],['Blue',1],['Pink',2],['Green',3]]}
+];
+function updateWallet(){
+  const w=$('wallet');
+  if(w)w.textContent='Coins '+coins+' · best drift '+bestDrift;
+}
+function buildGarageUI(){
+  const gl=$('garagelist');if(!gl)return;
+  gl.innerHTML='';
+  GARAGE_DEFS.forEach(def=>{
+    def.vals.forEach(v=>{
+      const d=document.createElement('div');
+      d.className='chip'+(garage[def.k]===v[1]?' on':'');
+      d.textContent=def.label+': '+v[0];
+      d.addEventListener('click',()=>{garage[def.k]=v[1];saveGarage();buildGarageUI();});
+      gl.appendChild(d);
+    });
+  });
+}
 function startRace(){
   for(const c of cars)scene.remove(c.mesh);
   cars=[];aiDrivers=[];
@@ -1733,6 +1782,7 @@ function startRace(){
   for(let i=0;i<total;i++){
     let spec=i===0?selectedCar:CAR_SPECS[(CAR_SPECS.indexOf(selectedCar)+i)%CAR_SPECS.length];
     if(i===0&&selectedColor!==null)spec={...spec,color:selectedColor};
+    if(i===0)spec={...spec,__opts:garageOpts()};
     const car=new Car(spec,i>0);
     car.spec.colorHex='#'+spec.color.toString(16).padStart(6,'0');
     if(i===0)document.documentElement.style.setProperty('--hpaint',car.spec.colorHex);
@@ -1749,7 +1799,8 @@ function startRace(){
     cars[i].reset();
   }
   race.mode=selectedMode;
-  race.laps=3;
+  race.laps=selectedMode==='drift'?1:3;
+  race.driftScore=0;race.driftTime=90;race._driftHold=0;
   race.time=0;race.best=null;race.state='countdown';race.countdown=3.6;
   race.checkpoint=0;race.finished=false;race.pos=1;race._lastN=4;
   camPos.copy(player.pos).add(new THREE.Vector3(0,6,-12));
@@ -1777,8 +1828,19 @@ function endRace(){
     list.appendChild(row);
   });
   const me=sorted.indexOf(player);
-  $('r-title').textContent=race.mode==='time'?'Time trial done':(me===0?'You win':'P'+(me+1));
-  $('r-sub').textContent='Best lap '+fmtTime(player.bestLap||race.best)+' · damage '+Math.round(player.damage*100)+'%';
+  let reward=0;
+  if(race.mode==='drift'){
+    const sc=Math.round(race.driftScore||0);
+    reward=Math.max(5,Math.round(sc/40));
+    if(sc>bestDrift)bestDrift=sc;
+  }else if(race.mode==='race'){
+    reward=Math.max(20,120-me*25);
+  }else reward=25;
+  coins+=reward;saveCoins();updateWallet();
+  $('r-title').textContent=race.mode==='drift'?'Drift run done':(race.mode==='time'?'Time trial done':(me===0?'You win':'P'+(me+1)));
+  $('r-sub').textContent=(race.mode==='drift'
+      ?('Score '+Math.round(race.driftScore||0)+' · +'+reward+' coins')
+      :('Best lap '+fmtTime(player.bestLap||race.best)+' · damage '+Math.round(player.damage*100)+'% · +'+reward+' coins'));
   $('resultmodal').classList.remove('hidden');
   $('touch').classList.add('hidden');
 }
@@ -1827,6 +1889,19 @@ function updateRaceLogic(dt){
   if(race.state!=='racing')return;
   race.time+=dt;
   if(race.mode==='free')return;
+  if(race.mode==='drift'){
+    const c=player;
+    const lat=Math.abs(c.vel.x*c.forward.z-c.vel.z*c.forward.x);
+    const sp=c.speed;
+    if(sp>8&&lat>2.2){
+      race.driftScore+=(lat*0.8+sp*0.22)*dt*4;
+      c.driftMeter=Math.min(1,(c.driftMeter||0)+dt*0.9);
+    }else{
+      c.driftMeter=Math.max(0,(c.driftMeter||0)-dt*1.3);
+    }
+    if(race.time>=race.driftTime)endRace();
+    return;
+  }
 
   // sector marker
   const nrS=nearestRoad(player.pos.x,player.pos.z);
@@ -1984,6 +2059,7 @@ function buildMenu(){
     });
     pl.appendChild(d);
   });
+  buildGarageUI();updateWallet();
   document.querySelectorAll('#modelist .mode').forEach(m=>{
     m.addEventListener('click',()=>{
       document.querySelectorAll('#modelist .mode').forEach(x=>x.classList.remove('sel'));
