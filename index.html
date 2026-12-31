@@ -711,13 +711,13 @@ function nearRoad(x,z,r){const n=nearestRoad(x,z);return n&&n.d<r;}
    CARS
    ============================================================ */
 const CAR_SPECS=[
-  {id:'falcon',name:'Falcon GT',cls:'Sports',color:0xd93b2b,top:285,accel:26,grip:9.2,brake:34,offroad:0.55,mass:1.0,
+  {id:'falcon',name:'Falcon GT',cls:'Sports',color:0xd93b2b,top:285,accel:10.5,grip:9.2,brake:34,offroad:0.55,mass:1.0,
    desc:'Balanced sports coupé'},
-  {id:'viper',name:'Viper X',cls:'Supercar',color:0x1fb6d8,top:345,accel:33,grip:8.4,brake:38,offroad:0.42,mass:0.92,
+  {id:'viper',name:'Viper X',cls:'Supercar',color:0x1fb6d8,top:345,accel:12.5,grip:8.4,brake:38,offroad:0.42,mass:0.92,
    desc:'Fast, twitchy, rewarding'},
-  {id:'rally',name:'Rally R4',cls:'Rally',color:0xf0c22b,top:235,accel:28,grip:10.4,brake:32,offroad:0.88,mass:0.95,
+  {id:'rally',name:'Rally R4',cls:'Rally',color:0xf0c22b,top:235,accel:10,grip:10.4,brake:32,offroad:0.88,mass:0.95,
    desc:'Grip and gravel specialist'},
-  {id:'titan',name:'Titan 4x4',cls:'Off-road',color:0x2f7d4f,top:195,accel:22,grip:7.4,brake:28,offroad:1.0,mass:1.25,
+  {id:'titan',name:'Titan 4x4',cls:'Off-road',color:0x2f7d4f,top:195,accel:8,grip:7.4,brake:28,offroad:1.0,mass:1.25,
    desc:'Climbs anything'}
 ];
 
@@ -884,9 +884,10 @@ class Car{
       if(vF>0.4)vF-=spec.brake*this.brake*dt;
       else if(vF>-spec.top/3.6*0.3)vF-=spec.accel*0.34*this.brake*dt;
     }
-    // resistance
-    vF-=vF*Math.abs(vF)*0.0016*dt*60*(onRoad?1:2.2);
-    vF-=vF*0.35*dt;
+    // resistance (quadratic aero + rolling, per second)
+    vF-=vF*Math.abs(vF)*0.00085*dt*(onRoad?1:1.7);
+    vF-=vF*0.055*dt;
+    if(!onRoad)vF-=vF*0.85*dt;
     if(this.handbrake)vF-=vF*1.1*dt;
     vF=clamp(vF,-spec.top/3.6*0.32,maxSpeed*boost);
     this.vF=vF;
@@ -905,7 +906,7 @@ class Car{
     // steering
     const spd=Math.abs(vF);
     const steerMax=0.62;
-    const turnRate=(1.85+2.6/(1+spd*0.09))*clamp(spd/6,0,1)*(1-clamp(spd/(maxSpeed*1.6),0,0.42));
+    const turnRate=(1.85+2.6/(1+spd*0.09))*0.62*clamp(spd/6,0,1)*(1-clamp(spd/(maxSpeed*1.6),0,0.42));
     this.yaw+=this.steer*steerMax*turnRate*dt*(vF<0?-1:1);
 
     // recompose velocity
