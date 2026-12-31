@@ -1278,7 +1278,7 @@ const CAR_MODEL_URL='https://cdn.jsdelivr.net/gh/Vuena/free-low-poly-toy-cars-cc
    before it replaces the current car. Wheels are separate nodes, texture is
    the shared Kenney colormap palette. */
 const KENNEY_CAR_URL='https://cdn.jsdelivr.net/gh/auraoneai/aura3d-cc0-assets@main/kenney/car-kit/sedan-sports.glb';
-const USE_KENNEY=/[?&]car=kenney/.test(location.search);
+const USE_KENNEY=!/[?&]car=muscle/.test(location.search);   // Kenney is the default car
 const CAR_MODEL_TARGET_LEN=4.10;      // metres, matches the physics footprint
 let carGLBPromise=null;
 /* body colour cell of this model's palette texture (muscle_blue.glb) */
@@ -1359,12 +1359,18 @@ function repaintModel(root,hex,key){
       const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
       const x=c.getContext('2d');x.drawImage(img,0,0);
       const d=x.getImageData(0,0,c.width,c.height);const p=d.data;
-      const fr=carPaletteColor.r,fg=carPaletteColor.g,fb=carPaletteColor.b;
+      const allSat=!!(key&&key.all);
+      const fr=carPaletteColor?carPaletteColor.r:0,fg=carPaletteColor?carPaletteColor.g:0,fb=carPaletteColor?carPaletteColor.b:0;
       const tr=Math.round(target.r*255),tg=Math.round(target.g*255),tb=Math.round(target.b*255);
       for(let i=0;i<p.length;i+=4){
-        if(Math.abs(p[i]-fr)<34&&Math.abs(p[i+1]-fg)<34&&Math.abs(p[i+2]-fb)<34){
-          p[i]=tr;p[i+1]=tg;p[i+2]=tb;
+        let hit;
+        if(allSat){
+          const mx=Math.max(p[i],p[i+1],p[i+2]),mn=Math.min(p[i],p[i+1],p[i+2]);
+          hit=(mx-mn)>45&&mx>70&&mx<246;
+        }else{
+          hit=Math.abs(p[i]-fr)<34&&Math.abs(p[i+1]-fg)<34&&Math.abs(p[i+2]-fb)<34;
         }
+        if(hit){p[i]=tr;p[i+1]=tg;p[i+2]=tb;}
       }
       x.putImageData(d,0,0);
       const t=new THREE.CanvasTexture(c);
@@ -1385,7 +1391,7 @@ function decorateWithGLB(g,gltf,spec,O){
     root.scale.setScalar(k);
     root.position.y=-box.min.y*k;
     root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=false;}});
-    repaintModel(root,spec.color,USE_KENNEY?bodyColorKey(root):CAR_MODEL_BODY_RGB);
+    repaintModel(root,spec.color,USE_KENNEY?{all:true}:CAR_MODEL_BODY_RGB);
     // hide the procedural body but keep its lights
     g.children.forEach(c=>{if(c.isMesh||c.isGroup)c.visible=false;});
     // wheel nodes -> wrappers the physics already knows how to spin
