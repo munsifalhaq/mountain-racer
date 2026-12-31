@@ -1773,11 +1773,12 @@ let perfFrames=0,perfT0=0,perfDone=false;
 function checkPerf(now){
   if(perfDone||race.state!=='racing')return;
   if(!perfT0){perfT0=now;perfFrames=0;return;}
+  if(now-perfT0<1800)return;              // let shaders warm up first
   perfFrames++;
-  if(now-perfT0>3000){
-    const fps=perfFrames/((now-perfT0)/1000);
+  if(now-perfT0>4800){
+    const fps=perfFrames/3;
     perfDone=true;
-    if(fps<26){
+    if(fps<20){
       renderer.shadowMap.enabled=false;
       sun.castShadow=false;
       renderer.setPixelRatio(1);
