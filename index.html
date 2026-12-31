@@ -219,6 +219,12 @@ kbd{background:#1b2838;border:1px solid #2b3f57;border-radius:5px;padding:1px 6p
 <script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
+window.addEventListener('error',e=>{
+  const l=document.getElementById('loader');
+  if(l){l.classList.remove('hidden');l.style.opacity=1;
+    const m=document.getElementById('loadmsg');
+    if(m)m.textContent='error: '+(e.message||'failed to start');}
+});
 
 /* ============================================================
    ALPINE ASCENT — open-world mountain racer
@@ -1636,10 +1642,6 @@ function buildMenu(){
     });
   });
   $('startbtn').addEventListener('click',()=>{startRace();});
-  $('resumebtn').addEventListener('click',()=>{
-    if(cars.length&&race.state!=='menu'){race.state=race._prev||'racing';$('menu').classList.add('hidden');
-      $('hud').classList.remove('hidden');$('touch').classList.remove('hidden');$('topbtns').classList.remove('hidden');}
-  });
   $('p-resume').addEventListener('click',()=>togglePause());
   $('p-restart').addEventListener('click',()=>{startRace();});
   $('p-menu').addEventListener('click',()=>toMenu());
