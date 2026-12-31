@@ -2028,8 +2028,8 @@ function tick(now){
     updateCamera(dt);
     if(window.__closeup&&player){
       const c=player;
-      camera.position.set(c.pos.x+2.7,c.pos.y+0.75,c.pos.z+2.7);
-      camera.lookAt(c.pos.x,c.pos.y+0.42,c.pos.z);
+      camera.position.set(c.pos.x+4.6,c.pos.y+1.7,c.pos.z+4.6);
+      camera.lookAt(c.pos.x,c.pos.y+0.55,c.pos.z);
     }
     if(player)updateAudio(player);
   }
