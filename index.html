@@ -1610,8 +1610,8 @@ function startRace(){
   }
   // grid positions, staggered behind the line
   for(let i=0;i<cars.length;i++){
-    const back=Math.round(N_ROAD-8-i*14);
-    cars[i].placeAt(back,(i%2?1:-1)*4.2);
+    const gridIdx=10+i*16;              // grid sits ahead of the line, so lap 1 is a full lap
+    cars[i].placeAt(gridIdx,(i%2?1:-1)*4.2);
     cars[i].lap=1;cars[i].lapTimes=[];cars[i].bestLap=null;cars[i].finished=false;
     cars[i].reset();
   }
