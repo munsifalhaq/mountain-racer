@@ -1055,6 +1055,168 @@ function buildCarModel(spec,opts){
   return g;
 }
 
+class Car{
+  constructor(spec,isAI){
+    this.spec=spec;this.isAI=!!isAI;
+    this.mesh=buildCarModel(spec,spec.__opts||null);
+    scene.add(this.mesh);
+    this.pos=new THREE.Vector3();
+    this.vel=new THREE.Vector3();
+    this.yaw=0;this.pitch=0;this.roll=0;
+    this.vy=0;this.grounded=true;
+    this.steer=0;this.throttle=0;this.brake=0;this.handbrake=false;this.nitro=1;
+    this.gear=1;this.rpm=900;this.damage=0;
+    this.wheelSpin=0;
+    this.lap=1;this.roadIdx=0;this.progress=0;this.lapTimes=[];this.bestLap=null;
+    this.finished=false;this.finishTime=0;
+    this.lastGroundY=0;
+  }
+  placeAt(idx,offset){
+    const i=((idx%N_ROAD)+N_ROAD)%N_ROAD;
+    const g0=terrainHeight(roadX[i]+roadNX[i]*offset,roadZ[i]+roadNZ[i]*offset);
+    this.pos.set(roadX[i]+roadNX[i]*offset,g0+0.05,roadZ[i]+roadNZ[i]*offset);
+    this.lastGroundY=g0;this.grounded=true;this.vy=0;
+    const n=(i+1)%N_ROAD;
+    this.yaw=Math.atan2(roadX[n]-roadX[i],roadZ[n]-roadZ[i]);
+    this.vel.set(0,0,0);this.vy=0;
+    this.mesh.position.copy(this.pos);
+  }
+  get speed(){return Math.hypot(this.vel.x,this.vel.z);}
+  get kmh(){return this.speed*3.6;}
+  get forward(){return new THREE.Vector3(Math.sin(this.yaw),0,Math.cos(this.yaw));}
+
+  update(dt,groundNormalFn){
+    const spec=this.spec;
+    const fwd=this.forward;
+    const right=new THREE.Vector3(fwd.z,0,-fwd.x);
+    let vF=this.vel.dot(fwd), vL=this.vel.dot(right);
+
+    const nr=nearestRoad(this.pos.x,this.pos.z);
+    const onRoad=nr?nr.d<ROAD_HALF+SHOULDER*0.6:false;
+    const surfaceGrip=onRoad?spec.grip:spec.grip*(0.42+spec.offroad*0.42);
+    const maxSpeed=(spec.top/3.6)*(1-this.damage*0.25)*(onRoad?1:0.72);
+    const boost=this.nitroOn?1.45:1;
+
+    // engine
+    if(this.throttle>0){
+      const head=clamp(1-Math.abs(vF)/(maxSpeed*boost),0,1);
+      vF+=spec.accel*boost*this.throttle*head*dt*(1-this.damage*0.3);
+    }
+    // brake / reverse
+    if(this.brake>0){
+      if(vF>0.4)vF-=spec.brake*this.brake*dt;
+      else if(vF>-spec.top/3.6*0.3)vF-=spec.accel*0.34*this.brake*dt;
+    }
+    // resistance (quadratic aero + rolling, per second)
+    vF-=vF*Math.abs(vF)*0.00085*dt*(onRoad?1:1.7);
+    vF-=vF*0.055*dt;
+    if(!onRoad)vF-=vF*0.85*dt;
+    if(this.handbrake)vF-=vF*1.1*dt;
+    vF=clamp(vF,-spec.top/3.6*0.32,maxSpeed*boost);
+    this.vF=vF;
+
+    // lateral grip (drift model)
+    let gripK=surfaceGrip*(this.handbrake?0.28:1);
+    vL*=Math.exp(-gripK*dt);
+    this.slip=Math.abs(vL);
+
+    // slope
+    const ahead=terrainHeight(this.pos.x+fwd.x*3,this.pos.z+fwd.z*3);
+    const behind=terrainHeight(this.pos.x-fwd.x*3,this.pos.z-fwd.z*3);
+    const slope=(ahead-behind)/6;
+    if(this.grounded)vF-=slope*9.2*dt*1.15;
+
+    // steering
+    const spd=Math.abs(vF);
+    const steerMax=0.62;
+    const turnRate=(1.85+2.6/(1+spd*0.09))*0.62*clamp(spd/6,0,1)*(1-clamp(spd/(maxSpeed*1.6),0,0.42));
+    this.yaw+=this.steer*steerMax*turnRate*dt*(vF<0?-1:1);
+
+    // recompose velocity
+    const nf=new THREE.Vector3(Math.sin(this.yaw),0,Math.cos(this.yaw));
+    const nr2=new THREE.Vector3(nf.z,0,-nf.x);
+    this.vel.copy(nf.multiplyScalar(vF)).add(nr2.multiplyScalar(vL));
+
+    // integrate
+    this.pos.x+=this.vel.x*dt;
+    this.pos.z+=this.vel.z*dt;
+
+    // vertical / ground follow
+    const ground=terrainHeight(this.pos.x,this.pos.z)+0.0;
+    const ride=0.0;
+    if(this.grounded){
+      const dy=(ground-this.lastGroundY)/Math.max(dt,0.001);
+      this.lastGroundY=ground;
+      if(ground<this.pos.y-0.45){ // drove off an edge
+        this.grounded=false;this.vy=clamp(dy,-6,9);
+      }else{
+        this.pos.y=lerp(this.pos.y,ground+ride,0.55);
+        this.vy=0;
+      }
+    }
+    if(!this.grounded){
+      this.vy-=9.81*dt;
+      this.pos.y+=this.vy*dt;
+      if(this.pos.y<=ground){
+        const impact=-this.vy;
+        this.pos.y=ground;this.vy=0;this.grounded=true;
+        if(impact>6){this.damage=clamp(this.damage+impact*0.006,0,1);this.bump=Math.min(1,impact*0.05);}
+      }
+    }else{
+      this.lastGroundY=ground;
+    }
+
+    // slope-based body attitude
+    const n=groundNormalFn?groundNormalFn(this.pos.x,this.pos.z):new THREE.Vector3(0,1,0);
+    const targetPitch=Math.atan2(slope,1);
+    const latG=this.steer*clamp(this.speed/22,0,1);
+    const targetRoll=-latG*0.12;
+    this.pitch=lerp(this.pitch,targetPitch,this.grounded?0.14:0.03);
+    this.roll=lerp(this.roll,targetRoll,0.09);
+
+    // wheel visuals
+    this.wheelSpin+=vF*dt*2.4;
+    const ud=this.mesh.userData;
+    for(const w of ud.wheels){
+      w.group.position.y=0.42;
+      w.group.rotation.x=this.wheelSpin;
+      if(w.front)w.group.rotation.y=this.steer*0.5;
+    }
+
+    // place mesh
+    this.mesh.position.copy(this.pos);
+    this.mesh.position.y+=0.02;
+    this.mesh.rotation.set(0,0,0);
+    this.mesh.rotateY(this.yaw);
+    this.mesh.rotateX(-this.pitch);
+    this.mesh.rotateZ(this.roll);
+
+    // gears / rpm
+    const kmh=this.kmh;
+    const ratios=[0,60,105,150,195,240,300,400];
+    let gear=1;for(let i=1;i<ratios.length;i++){if(kmh>=ratios[i-1])gear=i;}
+    gear=clamp(gear,1,6);
+    this.gear=gear;
+    const base=ratios[gear-1],top=ratios[gear];
+    const inGear=clamp((kmh-base)/Math.max(1,top-base),0,1);
+    this.rpm=lerp(this.rpm,1000+inGear*6200+(this.throttle>0?600:0),0.18);
+
+    // brake lights
+    const braking=this.brake>0.05||this.handbrake;
+    for(const b of ud.brakeLights)b.material.emissiveIntensity=braking?3.2:0.9;
+    for(const f of ud.flames)f.visible=!!this.nitroOn;
+
+    // damage smoke
+    if(this.damage>0.45&&Math.random()<0.3)spawnSmoke(this.pos,this.damage);
+  }
+  reset(){
+    this.damage=0;this.vel.set(0,0,0);this.vy=0;this.grounded=true;this.nitro=1;
+    this.gear=1;this.rpm=900;this.steer=0;this.throttle=0;this.brake=0;
+  }
+}
+
+
+
 /* ============================================================
    PARTICLES — tyre smoke / dust / rain
    ============================================================ */
