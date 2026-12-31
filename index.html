@@ -625,7 +625,7 @@ function nearRoad(x,z,r){const n=nearestRoad(x,z);return n&&n.d<r;}
 })();
 
 (function rocks(){
-  const N=250;
+  const N=460;
   const g=new THREE.IcosahedronGeometry(1,1);
   const m=new THREE.MeshStandardMaterial({color:0x726c62,roughness:1,flatShading:true});
   const inst=new THREE.InstancedMesh(g,m,N);
@@ -639,7 +639,7 @@ function nearRoad(x,z,r){const n=nearestRoad(x,z);return n&&n.d<r;}
     if(nearRoad(x,z,ROAD_HALF+SHOULDER+7))continue;
     const h=terrainHeight(x,z);
     if(h<LAKE.level+4)continue;
-    const sc=1+Math.random()*5;
+    const sc=1.4+Math.random()*7;
     p.set(x,h-sc*0.35,z);
     q.setFromEuler(new THREE.Euler(Math.random()*TAU,Math.random()*TAU,Math.random()*TAU));
     s.set(sc,sc*(0.5+Math.random()*0.7),sc);
@@ -722,12 +722,12 @@ const clouds=[];
   x.fillStyle=g;x.fillRect(0,0,128,128);
   const tex=new THREE.CanvasTexture(c);
   for(let i=0;i<22;i++){
-    const mat=new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,opacity:0.55,
+    const mat=new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,opacity:0.62,
       color:0xffffff,fog:false});
     const sp=new THREE.Sprite(mat);
-    const a=Math.random()*TAU,r=600+Math.random()*2600;
-    sp.position.set(Math.cos(a)*r,420+Math.random()*520,Math.sin(a)*r);
-    const w=520+Math.random()*900;
+    const a=Math.random()*TAU,r=500+Math.random()*2400;
+    sp.position.set(Math.cos(a)*r,230+Math.random()*380,Math.sin(a)*r);
+    const w=700+Math.random()*1100;
     sp.scale.set(w,w*0.42,1);
     sp.userData={speed:1.4+Math.random()*2.2};
     scene.add(sp);clouds.push(sp);
@@ -1470,8 +1470,8 @@ function updateCamera(dt){
     camera.rotateZ(-car.roll*0.7);
     camera.rotateY(car.steer*0.05);
   }else{
-    const back=camMode===2?13.5:8.6;
-    const up=camMode===2?5.4:3.5;
+    const back=camMode===2?16.0:9.6;
+    const up=camMode===2?8.0:4.7;
     const tgt=new THREE.Vector3(
       car.pos.x-fwd.x*back,
       car.pos.y+up+Math.min(spd*0.02,1.1),
@@ -1486,7 +1486,7 @@ function updateCamera(dt){
       camera.position.y+=(Math.random()-0.5)*camShake*0.4;
       camShake=Math.max(0,camShake-dt*2.4);
     }
-    camLook.set(car.pos.x+fwd.x*10,car.pos.y+1.2,car.pos.z+fwd.z*10);
+    camLook.set(car.pos.x+fwd.x*12,car.pos.y+2.1,car.pos.z+fwd.z*12);
     camera.lookAt(camLook);
     camera.rotateZ(-car.roll*0.22);
     const fovTarget=62+clamp(spd*0.16,0,14);
