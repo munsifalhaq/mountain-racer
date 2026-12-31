@@ -1166,9 +1166,10 @@ function decorateWithGLB(g,gltf,spec,O){
       if(!isFinite(b.min.x))return;
       const c=new THREE.Vector3();b.getCenter(c);
       const sz=new THREE.Vector3();b.getSize(sz);
+      const named=/(tier|rim|trim)/i.test(ch.name||'');
       const low=c.y<full.min.y+0.36*h;
       const corner=Math.abs(c.z)>0.18*len && sz.y<0.62*h;
-      if(low&&corner){
+      if(named||(low&&corner)){
         const key=(c.z>0?'F':'R')+(c.x>cx?'L':'R');
         byKey[key].push({mesh:ch,center:c});
       }
