@@ -1446,9 +1446,9 @@ function updateCamera(dt){
   const car=player;
   const fwd=car.forward;
   const spd=car.speed;
-  player.mesh.visible=camMode!==1;
+  player.mesh.visible=(camMode===0||camMode===2);
   if(camMode>=3){
-    const off=camMode===3?new THREE.Vector3(0,1.06,1.30):new THREE.Vector3(0,0.66,2.38);
+    const off=camMode===3?new THREE.Vector3(0,1.12,1.15):new THREE.Vector3(0,0.66,2.30);
     off.applyAxisAngle(new THREE.Vector3(0,1,0),car.yaw);
     camera.position.set(car.pos.x+off.x,car.pos.y+off.y,car.pos.z+off.z);
     camera.rotation.set(0,0,0);
@@ -1663,8 +1663,10 @@ function togglePause(){
 }
 function handleCrossing(car,prev,next){
   if(race.state!=='racing'||race.mode==='free')return;
-  const fwd=(prev>N_ROAD*0.72&&next<N_ROAD*0.28);
-  const back=(prev<N_ROAD*0.28&&next>N_ROAD*0.72);
+  const dxl=car.pos.x-roadX[0],dzl=car.pos.z-roadZ[0];
+  const atLine=(dxl*dxl+dzl*dzl)<45*45;
+  const fwd=(prev>N_ROAD*0.72&&next<N_ROAD*0.28&&atLine);
+  const back=(prev<N_ROAD*0.28&&next>N_ROAD*0.72&&atLine);
   if(fwd){
     if(car===player){
       const lapTime=race.time-race.lapStart;
