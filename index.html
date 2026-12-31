@@ -142,6 +142,8 @@ kbd{background:#1b2838;border:1px solid #2b3f57;border-radius:5px;padding:1px 6p
     <div class="tagline">Open-world mountain circuit. Hairpins, tunnels and long downhill runs. Pick a car, pick a mode, and go.</div>
     <div class="section-label">Car</div>
     <div class="cars" id="carlist"></div>
+    <div class="section-label">Paint</div>
+    <div class="opts" id="paintlist"></div>
     <div class="section-label">Mode</div>
     <div class="modes" id="modelist">
       <div class="mode sel" data-mode="race"><b>Race</b><small>3 laps vs 3 rivals</small></div>
@@ -1594,14 +1596,16 @@ function toast(text,sub,dur=1.1){
 /* ============================================================
    RACE FLOW
    ============================================================ */
-let selectedCar=CAR_SPECS[0],selectedMode='race',selectedCond='day';
+let selectedCar=CAR_SPECS[0],selectedMode='race',selectedCond='day',selectedColor=null;
+const PAINTS=[0xd93b2b,0xf0c22b,0x2f7d4f,0x1fb6d8,0x2b56d9,0xe8eef4,0x1b1f24,0xb03ad6];
 const GRID=[[0,0],[0,-7],[0,7],[0,-14]];
 function startRace(){
   for(const c of cars)scene.remove(c.mesh);
   cars=[];aiDrivers=[];
   const total=selectedMode==='race'?4:1;
   for(let i=0;i<total;i++){
-    const spec=i===0?selectedCar:CAR_SPECS[(CAR_SPECS.indexOf(selectedCar)+i)%CAR_SPECS.length];
+    let spec=i===0?selectedCar:CAR_SPECS[(CAR_SPECS.indexOf(selectedCar)+i)%CAR_SPECS.length];
+    if(i===0&&selectedColor!==null)spec={...spec,color:selectedColor};
     const car=new Car(spec,i>0);
     car.spec.colorHex='#'+spec.color.toString(16).padStart(6,'0');
     cars.push(car);
@@ -1836,6 +1840,19 @@ function buildMenu(){
       d.classList.add('sel');selectedCar=s;
     });
     cl.appendChild(d);
+  });
+  const pl=$('paintlist');
+  PAINTS.forEach((hex,i)=>{
+    const d=document.createElement('div');
+    d.className='chip'+(i===0?' on':'');
+    d.style.cssText='width:38px;height:32px;padding:0;background:#'+hex.toString(16).padStart(6,'0')+
+      ';border:2px solid '+(i===0?'#7fd4ff':'#22344a');
+    d.addEventListener('click',()=>{
+      document.querySelectorAll('#paintlist .chip').forEach(x=>{x.classList.remove('on');x.style.borderColor='#22344a';});
+      d.classList.add('on');d.style.borderColor='#7fd4ff';
+      selectedColor=hex;
+    });
+    pl.appendChild(d);
   });
   document.querySelectorAll('#modelist .mode').forEach(m=>{
     m.addEventListener('click',()=>{
