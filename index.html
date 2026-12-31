@@ -90,6 +90,10 @@ kbd{background:#1b2838;border:1px solid #2b3f57;border-radius:5px;padding:1px 6p
 #dash .rpm i{display:block;height:100%;width:0;background:linear-gradient(90deg,#39d98a,#f2c94c 70%,#ff5a5a)}
 #dash .dmg{height:4px;border-radius:4px;background:#1b2838;overflow:hidden;margin-top:6px}
 #dash .dmg i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff6b6b,#f2c94c);transition:width .2s}
+#dash .nitro{height:4px;border-radius:4px;background:#1b2838;overflow:hidden;margin-top:5px}
+#dash .nitro i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#3fb8ff,#a78bfa)}
+#progress{position:absolute;left:14%;right:14%;top:calc(16px + env(safe-area-inset-top));height:3px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+#progress i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#7fe3a8,#38bdf8)}
 #toast{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%);font-size:clamp(34px,11vw,74px);
   font-weight:900;letter-spacing:.06em;text-shadow:0 6px 34px rgba(0,0,0,.7);opacity:0;transition:opacity .25s;text-align:center}
 #subtoast{position:absolute;left:50%;top:calc(34% + 52px);transform:translate(-50%,0);font-size:12px;letter-spacing:.24em;
@@ -174,7 +178,9 @@ kbd{background:#1b2838;border:1px solid #2b3f57;border-radius:5px;padding:1px 6p
     <div class="gear" id="gear">N</div>
     <div class="rpm"><i id="rpmbar"></i></div>
     <div class="dmg"><i id="dmgbar"></i></div>
+    <div class="nitro"><i id="nitrobar"></i></div>
   </div>
+  <div id="progress"><i id="progbar"></i></div>
   <div id="toast"></div>
   <div id="subtoast"></div>
   <div id="splits"></div>
@@ -678,35 +684,6 @@ function nearRoad(x,z,r){const n=nearestRoad(x,z);return n&&n.d<r;}
   scenery.add(bI);scenery.add(rI);
 })();
 
-
-/* ---------- distant mountain ranges (silhouette bands) ---------- */
-(function farRidge(){
-  function ring(R,baseY,hMin,hMax,seed,tint,snowFrom){
-    const N=200,pos=[],col=[],idx=[];
-    const rock=new THREE.Color(tint), snow=new THREE.Color(0xeef4fa);
-    for(let i=0;i<=N;i++){
-      const a=i/N*TAU;
-      const n=fbm(Math.cos(a)*2.4+seed,Math.sin(a)*2.4-seed,5);
-      const h=hMin+(hMax-hMin)*Math.pow(n,1.25);
-      pos.push(Math.cos(a)*R,baseY,Math.sin(a)*R);
-      pos.push(Math.cos(a)*R,baseY+h,Math.sin(a)*R);
-      const k=clamp((h-snowFrom)/(hMax-snowFrom+1),0,1);
-      const c=rock.clone().lerp(snow,k*0.9);
-      col.push(c.r,c.g,c.b,c.r,c.g,c.b);
-    }
-    for(let i=0;i<N;i++){const a=i*2,b=a+1,c=a+2,d=a+3;idx.push(a,c,b, b,c,d);}
-    const g=new THREE.BufferGeometry();
-    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
-    g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
-    g.setIndex(idx);
-    const m=new THREE.MeshBasicMaterial({vertexColors:true,fog:false,side:THREE.DoubleSide});
-    const mesh=new THREE.Mesh(g,m);
-    mesh.frustumCulled=false;mesh.renderOrder=-1;
-    scene.add(mesh);
-  }
-  ring(2350,-260,260,1250,3.7,0x93a8be,820);
-  ring(3250,-260,320,1500,9.1,0xa8bccd,1000);
-})();
 
 /* ---------- drifting clouds ---------- */
 const clouds=[];
@@ -1563,6 +1540,9 @@ function updateHUD(dt){
   $('gear').textContent=(player.vF!==undefined&&player.vF<-0.6)?'R':(player.speed<0.5?'N':('G'+player.gear));
   $('rpmbar').style.width=clamp((player.rpm-800)/6400*100,2,100)+'%';
   $('dmgbar').style.width=clamp(100-player.damage*100,0,100)+'%';
+  $('nitrobar').style.width=clamp((player.nitro!==undefined?player.nitro:1)*100,0,100)+'%';
+  const prog=(player.roadIdx||0)/N_ROAD*100;
+  $('progbar').style.width=clamp(prog,0,100)+'%';
   if(race.mode==='free'){
     $('lapnum').textContent='FREE';
     $('laptime').textContent='no timer';
