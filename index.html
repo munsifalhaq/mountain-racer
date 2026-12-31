@@ -927,6 +927,8 @@ function buildCarModel(spec){
     const skirt=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.16,2.6),darkMat);
     skirt.position.set(1.0*s,0.4,0);g.add(skirt);
   }
+  const hoodPlate=new THREE.Mesh(new THREE.BoxGeometry(1.72,0.06,1.05),bodyMat);
+  hoodPlate.position.set(0,1.03,1.72);hoodPlate.rotation.x=-0.05;g.add(hoodPlate);
   const splitter=new THREE.Mesh(new THREE.BoxGeometry(1.86,0.07,0.5),darkMat);
   splitter.position.set(0,0.34,2.16);g.add(splitter);
   const diffuser=new THREE.Mesh(new THREE.BoxGeometry(1.7,0.22,0.4),darkMat);
@@ -1450,7 +1452,7 @@ function updateCamera(dt){
   const spd=car.speed;
   player.mesh.visible=(camMode!==1&&camMode!==4);
   if(camMode>=3){
-    const off=camMode===3?new THREE.Vector3(0,1.20,1.90):new THREE.Vector3(0,0.78,2.55);
+    const off=camMode===3?new THREE.Vector3(0,1.40,1.28):new THREE.Vector3(0,0.78,2.55);
     off.applyAxisAngle(new THREE.Vector3(0,1,0),car.yaw);
     camera.position.set(car.pos.x+off.x,car.pos.y+off.y,car.pos.z+off.z);
     camera.rotation.set(0,0,0);
