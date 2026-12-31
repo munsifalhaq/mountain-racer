@@ -1274,14 +1274,20 @@ function buildCarModel(spec,opts){
    Units  : 1 unit = 1 m, origin on the ground at the car centre, front = +Z.
    ------------------------------------------------------------------------ */
 const CAR_MODEL_URL='https://cdn.jsdelivr.net/gh/Vuena/free-low-poly-toy-cars-cc0@main/GLB/02_muscle/muscle_blue.glb';
+/* Kenney Car Kit (CC0, kenney.nl) - sedan-sports. Tested behind ?car=kenney
+   before it replaces the current car. Wheels are separate nodes, texture is
+   the shared Kenney colormap palette. */
+const KENNEY_CAR_URL='https://cdn.jsdelivr.net/gh/auraoneai/aura3d-cc0-assets@main/kenney/car-kit/sedan-sports.glb';
+const USE_KENNEY=/[?&]car=kenney/.test(location.search);
 const CAR_MODEL_TARGET_LEN=4.10;      // metres, matches the physics footprint
 let carGLBPromise=null;
 /* body colour cell of this model's palette texture (muscle_blue.glb) */
-const CAR_MODEL_BODY_RGB={r:31,g:100,b:224};
+let CAR_MODEL_BODY_RGB={r:31,g:100,b:224};
+if(USE_KENNEY)CAR_MODEL_BODY_RGB={r:78,g:184,b:130};   // Kenney colormap body cell
 function loadCarGLB(){
   if(!carGLBPromise){
     carGLBPromise=import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js')
-      .then(mod=>new mod.GLTFLoader().loadAsync(CAR_MODEL_URL));
+      .then(mod=>new mod.GLTFLoader().loadAsync(USE_KENNEY?KENNEY_CAR_URL:CAR_MODEL_URL));
   }
   return carGLBPromise;
 }
@@ -1349,8 +1355,16 @@ function decorateWithGLB(g,gltf,spec,O){
     // wheel nodes -> wrappers the physics already knows how to spin
     const wheels=[];
     root.updateMatrixWorld(true);
-    ['wheel_FL','wheel_FR','wheel_RL','wheel_RR'].forEach(nm=>{
-      const node=root.getObjectByName(nm);
+    const WHEEL_ALIASES=[
+      ['wheel_FL',['wheel_FL','wheel-front-left']],
+      ['wheel_FR',['wheel_FR','wheel-front-right']],
+      ['wheel_RL',['wheel_RL','wheel-back-left']],
+      ['wheel_RR',['wheel_RR','wheel-back-right']]
+    ];
+    WHEEL_ALIASES.forEach(pair=>{
+      const nm=pair[0];
+      let node=null;
+      for(const cand of pair[1]){node=root.getObjectByName(cand);if(node)break;}
       if(!node)return;
       const wrap=new THREE.Group();
       wrap.position.copy(node.position);
@@ -1360,7 +1374,7 @@ function decorateWithGLB(g,gltf,spec,O){
       parent.add(wrap);
       wrap.add(node);
       node.position.set(0,0,0);node.rotation.set(0,0,0);
-      wheels.push({group:wrap,front:/_F/.test(nm),spin:0,baseY:wrap.position.y});
+      wheels.push({group:wrap,front:/_F|front/i.test(nm),spin:0,baseY:wrap.position.y});
     });
     g.add(root);
     g.userData.wheels=wheels.length?wheels:g.userData.wheels;
