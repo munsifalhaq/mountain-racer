@@ -1366,7 +1366,7 @@ function repaintModel(root,hex,key){
         let hit;
         if(allSat){
           const mx=Math.max(p[i],p[i+1],p[i+2]),mn=Math.min(p[i],p[i+1],p[i+2]);
-          hit=(mx-mn)>45&&mx>70&&mx<246;
+          hit=(mx-mn)>45&&mx>40;
         }else{
           hit=Math.abs(p[i]-fr)<34&&Math.abs(p[i+1]-fg)<34&&Math.abs(p[i+2]-fb)<34;
         }
