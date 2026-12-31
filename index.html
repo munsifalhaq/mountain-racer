@@ -711,13 +711,13 @@ function nearRoad(x,z,r){const n=nearestRoad(x,z);return n&&n.d<r;}
    CARS
    ============================================================ */
 const CAR_SPECS=[
-  {id:'falcon',name:'Falcon GT',cls:'Sports',color:0xd93b2b,top:285,accel:10.5,grip:9.2,brake:34,offroad:0.55,mass:1.0,
+  {id:'falcon',name:'Falcon GT',cls:'Sports',color:0xd93b2b,top:285,accel:10.5,grip:9.2,brake:30,offroad:0.55,mass:1.0,
    desc:'Balanced sports coupé'},
-  {id:'viper',name:'Viper X',cls:'Supercar',color:0x1fb6d8,top:345,accel:12.5,grip:8.4,brake:38,offroad:0.42,mass:0.92,
+  {id:'viper',name:'Viper X',cls:'Supercar',color:0x1fb6d8,top:345,accel:12.5,grip:8.4,brake:33,offroad:0.42,mass:0.92,
    desc:'Fast, twitchy, rewarding'},
-  {id:'rally',name:'Rally R4',cls:'Rally',color:0xf0c22b,top:235,accel:10,grip:10.4,brake:32,offroad:0.88,mass:0.95,
+  {id:'rally',name:'Rally R4',cls:'Rally',color:0xf0c22b,top:235,accel:10,grip:10.4,brake:29,offroad:0.88,mass:0.95,
    desc:'Grip and gravel specialist'},
-  {id:'titan',name:'Titan 4x4',cls:'Off-road',color:0x2f7d4f,top:195,accel:8,grip:7.4,brake:28,offroad:1.0,mass:1.25,
+  {id:'titan',name:'Titan 4x4',cls:'Off-road',color:0x2f7d4f,top:195,accel:8,grip:7.4,brake:26,offroad:1.0,mass:1.25,
    desc:'Climbs anything'}
 ];
 
@@ -762,9 +762,19 @@ function buildCarModel(spec){
   const roof=new THREE.Mesh(new THREE.BoxGeometry(1.5,0.1,1.1),bodyMat);
   roof.position.set(0,1.55,-0.2);g.add(roof);
 
-  // rear deck + spoiler
-  const rear=new THREE.Mesh(new THREE.BoxGeometry(1.9,0.3,1.2),bodyMat);
-  rear.position.set(0,0.95,-1.65);g.add(rear);
+  // rear deck + tail (tapered) + rear glass
+  const rearG=new THREE.BoxGeometry(1.9,0.3,1.2);
+  const rp2=rearG.attributes.position;
+  for(let i=0;i<rp2.count;i++){
+    if(rp2.getZ(i)<-0.3){rp2.setX(i,rp2.getX(i)*0.9);rp2.setY(i,rp2.getY(i)*0.85);}
+  }
+  rearG.computeVertexNormals();
+  const rear=new THREE.Mesh(rearG,bodyMat);
+  rear.position.set(0,0.95,-1.65);rear.castShadow=true;g.add(rear);
+  const rearGlass=new THREE.Mesh(new THREE.BoxGeometry(1.42,0.42,0.75),glassMat);
+  rearGlass.position.set(0,1.19,-1.18);rearGlass.rotation.x=0.52;g.add(rearGlass);
+  const tailPanel=new THREE.Mesh(new THREE.BoxGeometry(1.62,0.34,0.12),darkMat);
+  tailPanel.position.set(0,0.86,-2.2);g.add(tailPanel);
   const wing=new THREE.Mesh(new THREE.BoxGeometry(1.7,0.07,0.42),darkMat);
   wing.position.set(0,1.28,-2.0);g.add(wing);
   for(const s of [1,-1]){
@@ -1289,8 +1299,9 @@ function updateCamera(dt){
   const car=player;
   const fwd=car.forward;
   const spd=car.speed;
+  player.mesh.visible=camMode!==1;
   if(camMode===1){
-    const seat=new THREE.Vector3(0.0,1.34,0.15);
+    const seat=new THREE.Vector3(0.0,1.58,0.25);
     seat.applyAxisAngle(new THREE.Vector3(0,1,0),car.yaw);
     camera.position.set(car.pos.x+seat.x,car.pos.y+seat.y,car.pos.z+seat.z);
     camera.rotation.set(0,0,0);
