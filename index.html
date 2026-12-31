@@ -1448,9 +1448,9 @@ function updateCamera(dt){
   const car=player;
   const fwd=car.forward;
   const spd=car.speed;
-  player.mesh.visible=(camMode===0||camMode===2);
+  player.mesh.visible=(camMode!==1&&camMode!==4);
   if(camMode>=3){
-    const off=camMode===3?new THREE.Vector3(0,1.12,1.15):new THREE.Vector3(0,0.66,2.30);
+    const off=camMode===3?new THREE.Vector3(0,1.30,1.00):new THREE.Vector3(0,0.72,2.45);
     off.applyAxisAngle(new THREE.Vector3(0,1,0),car.yaw);
     camera.position.set(car.pos.x+off.x,car.pos.y+off.y,car.pos.z+off.z);
     camera.rotation.set(0,0,0);
