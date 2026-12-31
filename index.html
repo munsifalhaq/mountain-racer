@@ -682,10 +682,10 @@ function nearRoad(x,z,r){const n=nearestRoad(x,z);return n&&n.d<r;}
 /* ---------- distant mountain ranges ---------- */
 (function farPeaks(){
   const N=34;
-  const rockG=new THREE.ConeGeometry(1,1,7,1);
+  const rockG=new THREE.ConeGeometry(1,1,9,2);
   rockG.translate(0,0.5,0);
-  const rockM=new THREE.MeshStandardMaterial({color:0x5b6470,roughness:1,flatShading:true,fog:true});
-  const snowM=new THREE.MeshStandardMaterial({color:0xe8eef4,roughness:0.85,flatShading:true,fog:true});
+  const rockM=new THREE.MeshStandardMaterial({color:0x6f8093,roughness:1,flatShading:true,fog:false});
+  const snowM=new THREE.MeshStandardMaterial({color:0xd7e2ee,roughness:0.9,flatShading:true,fog:false});
   const rock=new THREE.InstancedMesh(rockG,rockM,N);
   const snow=new THREE.InstancedMesh(rockG,snowM,N);
   const m=new THREE.Matrix4(),q=new THREE.Quaternion(),pos=new THREE.Vector3(),sc=new THREE.Vector3();
@@ -693,9 +693,9 @@ function nearRoad(x,z,r){const n=nearestRoad(x,z);return n&&n.d<r;}
   while(n<N&&guard<N*20){
     guard++;
     const a=Math.random()*TAU;
-    const r=2600+Math.random()*2600;
-    const h=420+Math.random()*900;
-    const rad=h*(1.1+Math.random()*0.9);
+    const r=3400+Math.random()*2800;
+    const h=520+Math.random()*640;
+    const rad=h*(0.85+Math.random()*0.7);
     pos.set(Math.cos(a)*r,-90,Math.sin(a)*r);
     q.setFromAxisAngle(new THREE.Vector3(0,1,0),Math.random()*TAU);
     sc.set(rad,h,rad);
