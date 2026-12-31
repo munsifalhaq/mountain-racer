@@ -924,16 +924,16 @@ function buildCarModel(spec,opts){
   const prof=[
     [-2.30,0.34],[-2.34,0.64],[-2.22,0.94],[-1.92,1.01],[-1.58,1.03],
     [ 0.18,1.03],[ 0.92,1.00],[ 1.72,0.95],[ 2.12,0.88],[ 2.30,0.68],
-    [ 2.30,0.46],[ 2.14,0.30],[ 1.50,0.26],[-1.50,0.26],[-2.14,0.30]
+    [ 2.30,0.46],[ 2.14,0.40],[ 1.50,0.40],[-1.50,0.40],[-2.14,0.40]
   ];
   const shape=new THREE.Shape();
   shape.moveTo(prof[0][0],prof[0][1]);
   for(let i=1;i<prof.length;i++)shape.lineTo(prof[i][0],prof[i][1]);
   shape.closePath();
-  const bodyGeo=new THREE.ExtrudeGeometry(shape,{depth:1.56,bevelEnabled:true,
+  const bodyGeo=new THREE.ExtrudeGeometry(shape,{depth:1.68,bevelEnabled:true,
     bevelThickness:0.11,bevelSize:0.15,bevelSegments:4,curveSegments:14,steps:1});
   bodyGeo.rotateY(-Math.PI/2);
-  bodyGeo.translate(0.78+0.11,0,0);
+  bodyGeo.translate(0.84,0,0);
   bodyGeo.computeVertexNormals();
   const body=new THREE.Mesh(bodyGeo,bodyMat);
   body.castShadow=true;body.receiveShadow=true;g.add(body);
@@ -947,7 +947,7 @@ function buildCarModel(spec,opts){
   const greenGeo=new THREE.ExtrudeGeometry(gshape,{depth:1.34,bevelEnabled:true,
     bevelThickness:0.05,bevelSize:0.07,bevelSegments:2,curveSegments:10,steps:1});
   greenGeo.rotateY(-Math.PI/2);
-  greenGeo.translate(0.67+0.05,0,0);
+  greenGeo.translate(0.67,0,0);
   greenGeo.computeVertexNormals();
   const green=new THREE.Mesh(greenGeo,glassMat);
   green.castShadow=true;g.add(green);
@@ -964,10 +964,10 @@ function buildCarModel(spec,opts){
   }
 
   /* ---- wheel arches + wheels ---- */
-  const archG=new THREE.TorusGeometry(0.44,0.07,8,22,Math.PI);
+  const archG=new THREE.TorusGeometry(0.47,0.065,8,24,Math.PI);
   archG.rotateY(Math.PI/2);
   const wheels=[];
-  const wg=new THREE.CylinderGeometry(0.35,0.35,0.26,40,1);
+  const wg=new THREE.CylinderGeometry(0.36,0.36,0.26,40,1);
   wg.rotateZ(Math.PI/2);
   const rimG=new THREE.CylinderGeometry(0.235,0.235,0.28,28,1);
   rimG.rotateZ(Math.PI/2);
@@ -984,15 +984,15 @@ function buildCarModel(spec,opts){
       sp.position.z=Math.sin(i*Math.PI*2/5)*0.11;
       w.add(sp);
     }
-    w.position.set(x,0.35,z);
+    w.position.set(x,0.36,z);
     g.add(w);wheels.push({group:w,front,spin:0});
     return w;
   };
   for(const s of [1,-1]){
     for(const z of [1.41,-1.41]){
       const arch=new THREE.Mesh(archG,bodyMat);
-      arch.position.set(0.90*s,0.36,z);g.add(arch);
-      mkWheel(0.855*s,z,z>0);
+      arch.position.set(0.95*s,0.37,z);g.add(arch);
+      mkWheel(0.80*s,z,z>0);
     }
   }
 
