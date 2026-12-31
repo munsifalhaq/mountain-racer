@@ -145,6 +145,14 @@ kbd{background:#1b2838;border:1px solid #2b3f57;border-radius:5px;padding:1px 6p
 .listing{display:flex;flex-direction:column;gap:6px;margin:14px 0}
 .lrow{display:flex;justify-content:space-between;font-size:13px;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,.04)}
 .lrow.me{background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.4)}
+.vols{margin:10px 0 14px;text-align:left}
+.volrow{display:flex;align-items:center;gap:10px;margin:7px 0;font-size:12px;color:#9db1c6;letter-spacing:.06em;text-transform:uppercase}
+.volrow span{width:62px;flex:none}
+.volrow input[type=range]{flex:1;-webkit-appearance:none;appearance:none;height:4px;border-radius:3px;
+  background:linear-gradient(90deg,#3fb8ff,#a78bfa);outline:none}
+.volrow input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;
+  background:#eaf4ff;border:2px solid #3fb8ff;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.volrow input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#eaf4ff;border:2px solid #3fb8ff}
 .card .btn{width:100%;margin-top:8px}
 </style>
 </head>
@@ -228,6 +236,10 @@ kbd{background:#1b2838;border:1px solid #2b3f57;border-radius:5px;padding:1px 6p
 <div id="pausemodal" class="modal hidden">
   <div class="card">
     <h2>Paused</h2><p class="sub" id="pausesub">Alpine Ascent</p>
+    <div class="vols">
+      <label class="volrow"><span>Engine</span><input type="range" id="vol-engine" min="0" max="100" step="1" value="70"></label>
+      <label class="volrow"><span>Effects</span><input type="range" id="vol-fx" min="0" max="100" step="1" value="80"></label>
+    </div>
     <button class="btn" id="p-resume">Resume</button>
     <button class="btn ghost" id="p-restart">Restart</button>
     <button class="btn ghost" id="p-menu">Main menu</button>
@@ -867,13 +879,13 @@ function updateClouds(dt){
    ============================================================ */
 const CAR_SPECS=[
   {id:'falcon',name:'Falcon GT',cls:'Sports',color:0xd93b2b,top:285,accel:10.5,grip:9.2,brake:30,offroad:0.55,mass:1.0,
-   desc:'Balanced sports coupé'},
+   eng:{type:'sawtooth',f:1.00,sub:0.55,growl:0.05,bright:1.00,q:1.4},desc:'Balanced sports coupé'},
   {id:'viper',name:'Viper X',cls:'Supercar',color:0x1fb6d8,top:345,accel:12.5,grip:8.4,brake:33,offroad:0.42,mass:0.92,
-   desc:'Fast, twitchy, rewarding'},
+   eng:{type:'square',f:1.22,sub:0.30,growl:0.02,bright:1.45,q:1.1},desc:'Fast, twitchy, rewarding'},
   {id:'rally',name:'Rally R4',cls:'Rally',color:0xf0c22b,top:235,accel:10,grip:10.4,brake:29,offroad:0.88,mass:0.95,
-   desc:'Grip and gravel specialist'},
+   eng:{type:'sawtooth',f:0.90,sub:0.70,growl:0.09,bright:0.88,q:2.1},desc:'Grip and gravel specialist'},
   {id:'titan',name:'Titan 4x4',cls:'Off-road',color:0x2f7d4f,top:195,accel:8,grip:7.4,brake:26,offroad:1.0,mass:1.25,
-   desc:'Climbs anything'}
+   eng:{type:'triangle',f:0.72,sub:0.85,growl:0.13,bright:0.70,q:2.6},desc:'Climbs anything'}
 ];
 
 function buildCarModel(spec){
@@ -1404,21 +1416,30 @@ function readInput(car){
    AUDIO — synthesised engine, tyres, wind
    ============================================================ */
 let audio=null,soundOn=true;
+const DEF_ENG={type:'sawtooth',f:1.0,sub:0.5,growl:0.05,bright:1.0,q:1.4};
+let volEngine=0.34,volFx=0.5;
+try{volEngine=0.34*(parseFloat(localStorage.getItem('volEngine')||'70')/100);
+    volFx=0.5*(parseFloat(localStorage.getItem('volFx')||'80')/100);}catch(e){}
 function initAudio(){
   if(audio)return;
   const AC=window.AudioContext||window.webkitAudioContext;
   if(!AC)return;
   const ctx=new AC();
-  const master=ctx.createGain();master.gain.value=0.0;master.connect(ctx.destination);
-  // engine
+  const master=ctx.createGain();master.gain.value=soundOn?1:0;master.connect(ctx.destination);
+  const engineBus=ctx.createGain();engineBus.gain.value=volEngine;engineBus.connect(master);
+  const fxBus=ctx.createGain();fxBus.gain.value=volFx;fxBus.connect(master);
+  // engine: two voices plus a sub growl
   const o1=ctx.createOscillator();o1.type='sawtooth';
   const o2=ctx.createOscillator();o2.type='square';
+  const o3=ctx.createOscillator();o3.type='triangle';
   const g1=ctx.createGain();g1.gain.value=0.22;
-  const g2=ctx.createGain();g2.gain.value=0.1;
+  const g2=ctx.createGain();g2.gain.value=0.10;
+  const g3=ctx.createGain();g3.gain.value=0.06;
   const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1400;lp.Q.value=1.2;
-  o1.connect(g1);o2.connect(g2);g1.connect(lp);g2.connect(lp);lp.connect(master);
-  o1.start();o2.start();
-  // tyre / wind noise
+  o1.connect(g1);o2.connect(g2);o3.connect(g3);
+  g1.connect(lp);g2.connect(lp);g3.connect(lp);lp.connect(engineBus);
+  o1.start();o2.start();o3.start();
+  // noise source shared by tyres, wind, brakes and impacts
   const len=ctx.sampleRate*2;
   const buf=ctx.createBuffer(1,len,ctx.sampleRate);
   const d=buf.getChannelData(0);
@@ -1426,29 +1447,107 @@ function initAudio(){
   const noise=ctx.createBufferSource();noise.buffer=buf;noise.loop=true;
   const nf=ctx.createBiquadFilter();nf.type='bandpass';nf.frequency.value=2400;nf.Q.value=0.7;
   const ng=ctx.createGain();ng.gain.value=0;
-  noise.connect(nf);nf.connect(ng);ng.connect(master);noise.start();
-  audio={ctx,master,o1,o2,lp,ng,nf};
+  noise.connect(nf);nf.connect(ng);ng.connect(fxBus);noise.start();
+  // brake squeal
+  const bz=ctx.createBufferSource();bz.buffer=buf;bz.loop=true;
+  const bf=ctx.createBiquadFilter();bf.type='bandpass';bf.frequency.value=3600;bf.Q.value=9;
+  const bg=ctx.createGain();bg.gain.value=0;
+  bz.connect(bf);bf.connect(bg);bg.connect(fxBus);bz.start();
+  audio={ctx,master,engineBus,fxBus,o1,o2,o3,g1,g2,g3,lp,ng,nf,bg,bf,buf};
+  applyEngineProfile(player?player.spec:null);
 }
+function applyEngineProfile(spec){
+  if(!audio)return;
+  const e=(spec&&spec.eng)||DEF_ENG;
+  audio.o1.type=e.type;
+  audio.g2.gain.value=0.05+0.11*e.sub;
+  audio.g3.gain.value=0.02+0.12*e.growl;
+  audio.lp.Q.value=e.q||1.4;
+  audio.eng=e;
+}
+function sfxNoise(dur,freq,q,peak,type){
+  if(!audio||!soundOn)return;
+  const {ctx,fxBus,buf}=audio,t=ctx.currentTime;
+  const src=ctx.createBufferSource();src.buffer=buf;
+  const f=ctx.createBiquadFilter();f.type=type||'bandpass';f.frequency.value=freq;f.Q.value=q;
+  const g=ctx.createGain();
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.linearRampToValueAtTime(peak,t+0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  src.connect(f);f.connect(g);g.connect(fxBus);
+  src.start(t);src.stop(t+dur+0.05);
+}
+function sfxTone(f0,f1,dur,peak,type){
+  if(!audio||!soundOn)return;
+  const {ctx,fxBus}=audio,t=ctx.currentTime;
+  const o=ctx.createOscillator();o.type=type||'square';
+  o.frequency.setValueAtTime(f0,t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(30,f1),t+dur);
+  const g=ctx.createGain();
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.linearRampToValueAtTime(peak,t+0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g);g.connect(fxBus);o.start(t);o.stop(t+dur+0.05);
+}
+function sfxShift(up){
+  sfxNoise(0.16,up?1500:900,1.3,0.20);
+  sfxTone(up?190:150,up?70:60,0.13,0.07,'square');
+}
+function sfxThud(power){
+  const p=clamp(power,0.08,1);
+  sfxNoise(0.34,260,0.8,0.55*p,'lowpass');
+  sfxTone(120,45,0.26,0.30*p,'sine');
+}
+function sfxLand(power){
+  const p=clamp(power,0.05,1);
+  sfxNoise(0.22,420,0.9,0.30*p,'lowpass');
+}
+let _lastGear=0,_lastDmg=0,_lastVy=0;
 function updateAudio(car){
   if(!audio||!soundOn)return;
-  const {ctx,master,o1,o2,lp,ng,nf}=audio;
-  const kmh=car.kmh;
+  const {ctx,o1,o2,o3,lp,ng,nf,bg}=audio;
+  const e=audio.eng||DEF_ENG;
+  const kmh=Math.abs(car.kmh);
   const gearTop=[0,70,120,170,215,265,400];
   const g=clamp(car.gear,1,6);
   const frac=clamp((kmh-(gearTop[g-1]||0))/Math.max(30,(gearTop[g]||400)-(gearTop[g-1]||0)),0,1);
-  const f=70+frac*170+g*9+(car.throttle>0?10:0);
+  const f=(70+frac*170+g*9+(car.throttle>0?10:0))*e.f;
   const t=ctx.currentTime;
   o1.frequency.setTargetAtTime(f,t,0.06);
   o2.frequency.setTargetAtTime(f*0.5,t,0.06);
-  lp.frequency.setTargetAtTime(700+frac*2600+(car.throttle>0?900:0),t,0.1);
-  master.gain.setTargetAtTime(soundOn?0.16:0,t,0.15);
+  o3.frequency.setTargetAtTime(f*0.25,t,0.08);
+  lp.frequency.setTargetAtTime((700+frac*2600+(car.throttle>0?900:0))*e.bright,t,0.1);
   const slip=clamp(Math.abs(car.steer)*clamp(kmh/70,0,1)*(car.handbrake?1.3:0.55),0,1);
   ng.gain.setTargetAtTime(slip*0.09+clamp(kmh/260,0,1)*0.035,t,0.1);
   nf.frequency.setTargetAtTime(1800+slip*2200,t,0.1);
+  const braking=(car.brake>0.15&&kmh>35)?clamp(0.018+kmh/9000,0.01,0.06):0;
+  bg.gain.setTargetAtTime(braking,t,0.08);
+  bg&&(audio.bf.frequency.value=3200+clamp(kmh/200,0,1)*1400);
+  // gear shifts
+  if(car===player&&car.gear!==_lastGear&&_lastGear!==0&&kmh>4){sfxShift(car.gear>_lastGear);}
+  if(car===player)_lastGear=car.gear;
+  // impacts and landings
+  if(car===player){
+    if(car.damage-_lastDmg>0.35)sfxThud((car.damage-_lastDmg)/9);
+    _lastDmg=car.damage;
+    const vy=car.vy||0;
+    if(_lastVy<-3.2&&vy>-0.6)sfxLand(Math.min(1,Math.abs(_lastVy)/9));
+    _lastVy=vy;
+  }
+}
+function applyVolumes(){
+  try{
+    volEngine=0.34*(parseFloat((document.getElementById('vol-engine')||{value:70}).value)/100);
+    volFx=0.5*(parseFloat((document.getElementById('vol-fx')||{value:80}).value)/100);
+  }catch(e){}
+  if(!audio)return;
+  const t=audio.ctx.currentTime;
+  audio.engineBus.gain.setTargetAtTime(volEngine,t,0.05);
+  audio.fxBus.gain.setTargetAtTime(volFx,t,0.05);
 }
 function toggleSound(){
   soundOn=!soundOn;
-  if(audio)audio.master.gain.setTargetAtTime(soundOn?0.16:0,audio.ctx.currentTime,0.1);
+  if(audio)audio.master.gain.setTargetAtTime(soundOn?1:0,audio.ctx.currentTime,0.1);
   document.getElementById('btnsound').style.opacity=soundOn?1:0.4;
 }
 
@@ -1637,6 +1736,7 @@ function startRace(){
     const car=new Car(spec,i>0);
     car.spec.colorHex='#'+spec.color.toString(16).padStart(6,'0');
     if(i===0)document.documentElement.style.setProperty('--hpaint',car.spec.colorHex);
+    if(i===0){applyEngineProfile(spec);_lastGear=0;_lastDmg=0;_lastVy=0;}
     cars.push(car);
     if(i===0)player=car;
     else aiDrivers.push(new AIDriver(car,0.86+i*0.03));
@@ -1905,6 +2005,18 @@ function buildMenu(){
   $('btncam').addEventListener('click',toggleCamera);
   $('btnpause').addEventListener('click',togglePause);
   $('btnsound').addEventListener('click',toggleSound);
+  const vE=$('vol-engine'),vF=$('vol-fx');
+  try{
+    if(vE)vE.value=localStorage.getItem('volEngine')||70;
+    if(vF)vF.value=localStorage.getItem('volFx')||80;
+  }catch(e){}
+  const onVol=()=>{
+    try{localStorage.setItem('volEngine',vE?vE.value:70);localStorage.setItem('volFx',vF?vF.value:80);}catch(e){}
+    applyVolumes();
+  };
+  if(vE)vE.addEventListener('input',onVol);
+  if(vF)vF.addEventListener('input',onVol);
+  applyVolumes();
 }
 function toMenu(){
   race.state='menu';
