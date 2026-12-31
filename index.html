@@ -88,6 +88,14 @@ kbd{background:#1b2838;border:1px solid #2b3f57;border-radius:5px;padding:1px 6p
 #dash .gear{font-size:13px;font-weight:800;color:#7fe3a8;letter-spacing:.1em}
 #dash .rpm{height:5px;border-radius:4px;background:#1b2838;overflow:hidden;margin-top:8px}
 #dash .rpm i{display:block;height:100%;width:0;background:linear-gradient(90deg,#39d98a,#f2c94c 70%,#ff5a5a)}
+#dash .tach{position:relative;width:80px;height:80px;margin:0 0 8px auto;border-radius:50%;
+  background:radial-gradient(circle at 50% 52%,#18232f 0 58%,#0b121a 59% 100%);
+  border:1px solid rgba(120,170,220,.22);box-shadow:inset 0 0 14px rgba(0,0,0,.65)}
+#dash .tach .arc{position:absolute;inset:5px;border-radius:50%;background:conic-gradient(from 135deg,rgba(255,255,255,.07) 0deg 270deg,transparent 270deg);
+  -webkit-mask:radial-gradient(circle,transparent 0 60%,#000 61%);mask:radial-gradient(circle,transparent 0 60%,#000 61%)}
+#dash .tach .needle{position:absolute;left:50%;top:50%;width:2px;height:28px;margin:-28px 0 0 -1px;background:#ff5a5a;
+  transform-origin:50% 100%;transform:rotate(-120deg);border-radius:2px;box-shadow:0 0 6px rgba(255,90,90,.75)}
+#dash .tach .rpmnum{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:11px;font-weight:800;color:#cfe0f0}
 #dash .dmg{height:4px;border-radius:4px;background:#1b2838;overflow:hidden;margin-top:6px}
 #dash .dmg i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff6b6b,#f2c94c);transition:width .2s}
 #dash .nitro{height:4px;border-radius:4px;background:#1b2838;overflow:hidden;margin-top:5px}
@@ -176,6 +184,7 @@ kbd{background:#1b2838;border:1px solid #2b3f57;border-radius:5px;padding:1px 6p
   <div id="rightcol"></div>
   <div class="panel" id="minimap"><canvas id="mmc" width="240" height="240"></canvas></div>
   <div class="panel" id="dash">
+    <div class="tach"><div class="arc" id="tacharc"></div><div class="needle" id="tachneedle"></div><div class="rpmnum" id="rpmnum">0.9</div></div>
     <div><span class="spd" id="spd">0</span><span class="unit">KM/H</span></div>
     <div class="gear" id="gear">N</div>
     <div class="rpm"><i id="rpmbar"></i></div>
@@ -928,7 +937,9 @@ function buildCarModel(spec){
     skirt.position.set(1.0*s,0.4,0);g.add(skirt);
   }
   const hoodPlate=new THREE.Mesh(new THREE.BoxGeometry(1.72,0.06,1.05),bodyMat);
-  hoodPlate.position.set(0,1.06,1.70);hoodPlate.rotation.x=-0.05;g.add(hoodPlate);
+  hoodPlate.position.set(0,1.03,1.70);hoodPlate.rotation.x=-0.10;g.add(hoodPlate);
+  const hoodLip=new THREE.Mesh(new THREE.BoxGeometry(1.66,0.03,0.06),darkMat);
+  hoodLip.position.set(0,0.975,2.22);g.add(hoodLip);
   const splitter=new THREE.Mesh(new THREE.BoxGeometry(1.86,0.07,0.5),darkMat);
   splitter.position.set(0,0.34,2.16);g.add(splitter);
   const diffuser=new THREE.Mesh(new THREE.BoxGeometry(1.7,0.22,0.4),darkMat);
@@ -1452,7 +1463,7 @@ function updateCamera(dt){
   const spd=car.speed;
   player.mesh.visible=(camMode!==1&&camMode!==4);
   if(camMode>=3){
-    const off=camMode===3?new THREE.Vector3(0,1.46,0.98):new THREE.Vector3(0,0.78,2.55);
+    const off=camMode===3?new THREE.Vector3(0,1.52,1.12):new THREE.Vector3(0,0.78,2.55);
     off.applyAxisAngle(new THREE.Vector3(0,1,0),car.yaw);
     camera.position.set(car.pos.x+off.x,car.pos.y+off.y,car.pos.z+off.z);
     camera.rotation.set(0,0,0);
@@ -1570,6 +1581,10 @@ function updateHUD(dt){
   $('spd').textContent=kmh;
   $('gear').textContent=(player.vF!==undefined&&player.vF<-0.6)?'R':(player.speed<0.5?'N':('G'+player.gear));
   $('rpmbar').style.width=clamp((player.rpm-800)/6400*100,2,100)+'%';
+  const _t=clamp((player.rpm-800)/6400,0,1);
+  $('tachneedle').style.transform='rotate('+(-120+240*_t)+'deg)';
+  $('tacharc').style.background='conic-gradient(from 135deg,#39d98a 0deg,#f2c94c '+(200*_t)+'deg,#ff5a5a '+(270*_t)+'deg,rgba(255,255,255,.07) '+(270*_t)+'deg 270deg,transparent 270deg)';
+  $('rpmnum').textContent=(player.rpm/1000).toFixed(1);
   $('dmgbar').style.width=clamp(100-player.damage*100,0,100)+'%';
   $('nitrobar').style.width=clamp((player.nitro!==undefined?player.nitro:1)*100,0,100)+'%';
   const prog=(player.roadIdx||0)/N_ROAD*100;
