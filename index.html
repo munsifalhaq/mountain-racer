@@ -1053,6 +1053,7 @@ function buildCarModel(spec,opts){
   }
 
   g.userData={headlights,brakeLights,beam,wheels,flames};
+  loadCarGLB().then(gltf=>decorateWithGLB(g,gltf,spec,O)).catch(()=>{});
   if(O.neon){
     const nc=NEON_COLORS[(O.neon-1)%NEON_COLORS.length]||0x39d0ff;
     const glow=new THREE.Mesh(new THREE.PlaneGeometry(2.2,4.5),
@@ -1061,6 +1062,112 @@ function buildCarModel(spec,opts){
     const nl=new THREE.PointLight(nc,1.4,7);nl.position.set(0,0.3,0);g.add(nl);
   }
   return g;
+}
+
+/* ---------- real car model (CC0, Vuena "free low-poly toy cars") ----------
+   Source : https://github.com/Vuena/free-low-poly-toy-cars-cc0
+   File   : GLB/02_muscle/muscle_blue.glb  (6,664 triangles)
+   Licence: CC0 1.0 Universal (public domain dedication) - commercial use and
+            redistribution allowed, no attribution required. Credit kept here
+            as a courtesy. Served through jsDelivr with a pinned branch.
+   Units  : 1 unit = 1 m, origin on the ground at the car centre, front = +Z.
+   ------------------------------------------------------------------------ */
+const CAR_MODEL_URL='https://cdn.jsdelivr.net/gh/Vuena/free-low-poly-toy-cars-cc0@main/GLB/02_muscle/muscle_blue.glb';
+const CAR_MODEL_TARGET_LEN=4.10;      // metres, matches the physics footprint
+let carGLBPromise=null, carPaletteColor=null;
+function loadCarGLB(){
+  if(!carGLBPromise){
+    carGLBPromise=import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js')
+      .then(mod=>new mod.GLTFLoader().loadAsync(CAR_MODEL_URL));
+  }
+  return carGLBPromise;
+}
+function dominantBodyColor(img){
+  try{
+    const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+    const x=c.getContext('2d');x.drawImage(img,0,0);
+    const d=x.getImageData(0,0,c.width,c.height).data;
+    const counts={};
+    for(let i=0;i<d.length;i+=4){
+      const r=d[i],g=d[i+1],b=d[i+2];
+      const mx=Math.max(r,g,b),mn=Math.min(r,g,b);
+      if(mx-mn<40)continue;                     // skip greys/chrome
+      const k=(r>>4)+','+(g>>4)+','+(b>>4);
+      counts[k]=(counts[k]||0)+1;
+    }
+    let best=null,bn=0;
+    for(const k in counts)if(counts[k]>bn){bn=counts[k];best=k;}
+    if(!best)return null;
+    const [r,g,b]=best.split(',').map(v=>parseInt(v,10)*16+8);
+    return {r,g,b};
+  }catch(e){return null;}
+}
+function repaintModel(root,hex){
+  const target=new THREE.Color(hex);
+  if(!carPaletteColor){
+    let img=null;
+    root.traverse(o=>{if(!img&&o.isMesh&&o.material&&o.material.map&&o.material.map.image)img=o.material.map.image;});
+    if(img)carPaletteColor=dominantBodyColor(img);
+  }
+  if(!carPaletteColor)return;
+  root.traverse(o=>{
+    if(!o.isMesh||!o.material)return;
+    const mats=Array.isArray(o.material)?o.material:[o.material];
+    o.material=mats.map(m=>{
+      if(!m.map||!m.map.image)return m;
+      const img=m.map.image;
+      const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+      const x=c.getContext('2d');x.drawImage(img,0,0);
+      const d=x.getImageData(0,0,c.width,c.height);const p=d.data;
+      const fr=carPaletteColor.r,fg=carPaletteColor.g,fb=carPaletteColor.b;
+      const tr=Math.round(target.r*255),tg=Math.round(target.g*255),tb=Math.round(target.b*255);
+      for(let i=0;i<p.length;i+=4){
+        if(Math.abs(p[i]-fr)<28&&Math.abs(p[i+1]-fg)<28&&Math.abs(p[i+2]-fb)<28){
+          p[i]=tr;p[i+1]=tg;p[i+2]=tb;
+        }
+      }
+      x.putImageData(d,0,0);
+      const t=new THREE.CanvasTexture(c);
+      t.flipY=m.map.flipY;t.colorSpace=m.map.colorSpace;t.wrapS=m.map.wrapS;t.wrapT=m.map.wrapT;
+      t.needsUpdate=true;
+      const nm=m.clone();nm.map=t;nm.needsUpdate=true;
+      return nm;
+    });
+    if(o.material.length===1)o.material=o.material[0];
+  });
+}
+function decorateWithGLB(g,gltf,spec,O){
+  try{
+    const root=gltf.scene.clone(true);
+    const box=new THREE.Box3().setFromObject(root);
+    const size=new THREE.Vector3();box.getSize(size);
+    const k=CAR_MODEL_TARGET_LEN/(size.z||1);
+    root.scale.setScalar(k);
+    root.position.y=-box.min.y*k;
+    root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=false;}});
+    repaintModel(root,spec.color);
+    // hide the procedural body but keep its lights
+    g.children.forEach(c=>{if(c.isMesh||c.isGroup)c.visible=false;});
+    // wheel nodes -> wrappers the physics already knows how to spin
+    const wheels=[];
+    root.updateMatrixWorld(true);
+    ['wheel_FL','wheel_FR','wheel_RL','wheel_RR'].forEach(nm=>{
+      const node=root.getObjectByName(nm);
+      if(!node)return;
+      const wrap=new THREE.Group();
+      wrap.position.copy(node.position);
+      wrap.rotation.copy(node.rotation);
+      wrap.scale.copy(node.scale);
+      const parent=node.parent||root;
+      parent.add(wrap);
+      wrap.add(node);
+      node.position.set(0,0,0);node.rotation.set(0,0,0);
+      wheels.push({group:wrap,front:/_F/.test(nm),spin:0,baseY:wrap.position.y});
+    });
+    g.add(root);
+    g.userData.wheels=wheels.length?wheels:g.userData.wheels;
+    g.userData.glb=root;
+  }catch(e){console.warn('car model failed',e);}
 }
 
 class Car{
@@ -1186,7 +1293,7 @@ class Car{
     this.wheelSpin+=vF*dt*2.4;
     const ud=this.mesh.userData;
     for(const w of ud.wheels){
-      w.group.position.y=0.42;
+      w.group.position.y=(w.baseY!==undefined?w.baseY:0.42);
       w.group.rotation.x=this.wheelSpin;
       if(w.front)w.group.rotation.y=this.steer*0.5;
     }
