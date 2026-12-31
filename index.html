@@ -1074,7 +1074,9 @@ function buildCarModel(spec,opts){
    ------------------------------------------------------------------------ */
 const CAR_MODEL_URL='https://cdn.jsdelivr.net/gh/Vuena/free-low-poly-toy-cars-cc0@main/GLB/02_muscle/muscle_blue.glb';
 const CAR_MODEL_TARGET_LEN=4.10;      // metres, matches the physics footprint
-let carGLBPromise=null, carPaletteColor=null;
+let carGLBPromise=null;
+/* body colour cell of this model's palette texture (muscle_blue.glb) */
+const CAR_MODEL_BODY_RGB={r:31,g:100,b:224};
 function loadCarGLB(){
   if(!carGLBPromise){
     carGLBPromise=import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js')
@@ -1104,12 +1106,7 @@ function dominantBodyColor(img){
 }
 function repaintModel(root,hex){
   const target=new THREE.Color(hex);
-  if(!carPaletteColor){
-    let img=null;
-    root.traverse(o=>{if(!img&&o.isMesh&&o.material&&o.material.map&&o.material.map.image)img=o.material.map.image;});
-    if(img)carPaletteColor=dominantBodyColor(img);
-  }
-  if(!carPaletteColor)return;
+  const carPaletteColor=CAR_MODEL_BODY_RGB;
   root.traverse(o=>{
     if(!o.isMesh||!o.material)return;
     const mats=Array.isArray(o.material)?o.material:[o.material];
