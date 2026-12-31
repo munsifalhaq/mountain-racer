@@ -676,6 +676,163 @@ function nearRoad(x,z,r){const n=nearestRoad(x,z);return n&&n.d<r;}
   scenery.add(bI);scenery.add(rI);
 })();
 
+
+/* ---------- distant mountain ranges ---------- */
+(function farPeaks(){
+  const N=54;
+  const rockG=new THREE.ConeGeometry(1,1,7,1);
+  rockG.translate(0,0.5,0);
+  const rockM=new THREE.MeshStandardMaterial({color:0x5b6470,roughness:1,flatShading:true,fog:true});
+  const snowM=new THREE.MeshStandardMaterial({color:0xe8eef4,roughness:0.85,flatShading:true,fog:true});
+  const rock=new THREE.InstancedMesh(rockG,rockM,N);
+  const snow=new THREE.InstancedMesh(rockG,snowM,N);
+  const m=new THREE.Matrix4(),q=new THREE.Quaternion(),pos=new THREE.Vector3(),sc=new THREE.Vector3();
+  let n=0,guard=0;
+  while(n<N&&guard<N*20){
+    guard++;
+    const a=Math.random()*TAU;
+    const r=3000+Math.random()*1900;
+    const h=650+Math.random()*1250;
+    const rad=h*(0.5+Math.random()*0.5);
+    pos.set(Math.cos(a)*r,-40,Math.sin(a)*r);
+    q.setFromAxisAngle(new THREE.Vector3(0,1,0),Math.random()*TAU);
+    sc.set(rad,h,rad);
+    m.compose(pos,q,sc);rock.setMatrixAt(n,m);
+    pos.y=-40+h*0.66;
+    sc.set(rad*0.42,h*0.34,rad*0.42);
+    m.compose(pos,q,sc);snow.setMatrixAt(n,m);
+    n++;
+  }
+  rock.count=snow.count=n;
+  rock.frustumCulled=false;snow.frustumCulled=false;
+  scene.add(rock);scene.add(snow);
+})();
+
+/* ---------- drifting clouds ---------- */
+const clouds=[];
+(function makeClouds(){
+  const c=document.createElement('canvas');c.width=c.height=128;
+  const x=c.getContext('2d');
+  const g=x.createRadialGradient(64,64,4,64,64,62);
+  g.addColorStop(0,'rgba(255,255,255,0.95)');
+  g.addColorStop(0.45,'rgba(255,255,255,0.55)');
+  g.addColorStop(1,'rgba(255,255,255,0)');
+  x.fillStyle=g;x.fillRect(0,0,128,128);
+  const tex=new THREE.CanvasTexture(c);
+  for(let i=0;i<22;i++){
+    const mat=new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,opacity:0.55,
+      color:0xffffff,fog:false});
+    const sp=new THREE.Sprite(mat);
+    const a=Math.random()*TAU,r=600+Math.random()*2600;
+    sp.position.set(Math.cos(a)*r,420+Math.random()*520,Math.sin(a)*r);
+    const w=520+Math.random()*900;
+    sp.scale.set(w,w*0.42,1);
+    sp.userData={speed:1.4+Math.random()*2.2};
+    scene.add(sp);clouds.push(sp);
+  }
+})();
+function updateClouds(dt){
+  for(const c of clouds){
+    c.position.x+=c.userData.speed*dt;
+    if(c.position.x>3200)c.position.x=-3200;
+  }
+}
+
+/* ---------- guardrail posts, delineators, signs, bushes ---------- */
+(function roadFurniture(){
+  // rail posts
+  const postG=new THREE.BoxGeometry(0.16,1.1,0.16);
+  postG.translate(0,0.55,0);
+  const postM=new THREE.MeshStandardMaterial({color:0x8d97a2,roughness:0.6,metalness:0.5});
+  const step=5, perSide=Math.ceil(N_ROAD/step), total=perSide*2;
+  const posts=new THREE.InstancedMesh(postG,postM,total);
+  const mm=new THREE.Matrix4(),q=new THREE.Quaternion(),p=new THREE.Vector3(),sc=new THREE.Vector3(1,1,1);
+  let k=0;
+  for(let i=0;i<N_ROAD;i+=step){
+    for(const sgn of [1,-1]){
+      const o=ROAD_HALF+SHOULDER-0.4;
+      p.set(roadX[i]+roadNX[i]*o*sgn,roadY[i],roadZ[i]+roadNZ[i]*o*sgn);
+      q.setFromAxisAngle(new THREE.Vector3(0,1,0),Math.atan2(roadNX[i],roadNZ[i]));
+      mm.compose(p,q,sc);posts.setMatrixAt(k++,mm);
+    }
+  }
+  posts.count=k;posts.castShadow=true;scene.add(posts);
+
+  // white delineator posts with reflectors
+  const delG=new THREE.BoxGeometry(0.12,0.95,0.12);delG.translate(0,0.47,0);
+  const delM=new THREE.MeshStandardMaterial({color:0xe9eef3,roughness:0.7});
+  const dstep=11,dTotal=Math.ceil(N_ROAD/dstep)*2;
+  const dels=new THREE.InstancedMesh(delG,delM,dTotal);
+  const refG=new THREE.BoxGeometry(0.13,0.12,0.13);refG.translate(0,0.72,0);
+  const refM=new THREE.MeshStandardMaterial({color:0xff5522,emissive:0x661100,emissiveIntensity:1.2});
+  const refs=new THREE.InstancedMesh(refG,refM,dTotal);
+  let d=0;
+  for(let i=0;i<N_ROAD;i+=dstep){
+    for(const sgn of [1,-1]){
+      const o=ROAD_HALF+SHOULDER+0.9;
+      p.set(roadX[i]+roadNX[i]*o*sgn,roadY[i],roadZ[i]+roadNZ[i]*o*sgn);
+      mm.compose(p,q,sc);dels.setMatrixAt(d,mm);refs.setMatrixAt(d,mm);d++;
+    }
+  }
+  dels.count=refs.count=d;scene.add(dels);scene.add(refs);
+
+  // warning signs on the outside of the sharper corners
+  const signCanvas=(glyph)=>{
+    const cv=document.createElement('canvas');cv.width=cv.height=128;
+    const cx=cv.getContext('2d');
+    cx.fillStyle='#f4c62a';cx.beginPath();
+    cx.moveTo(64,10);cx.lineTo(118,110);cx.lineTo(10,110);cx.closePath();cx.fill();
+    cx.strokeStyle='#2a2416';cx.lineWidth=6;cx.stroke();
+    cx.fillStyle='#2a2416';cx.font='bold 62px sans-serif';cx.textAlign='center';cx.fillText(glyph,64,102);
+    const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;return t;
+  };
+  const poleM=new THREE.MeshStandardMaterial({color:0x9aa3ad,roughness:0.5,metalness:0.6});
+  const poleG=new THREE.CylinderGeometry(0.09,0.09,2.6,6);
+  let placed=0;
+  for(let i=0;i<N_ROAD&&placed<10;i+=Math.floor(N_ROAD/10)){
+    // measure curvature
+    const a=(i-14+N_ROAD)%N_ROAD,b=(i+14)%N_ROAD;
+    const d1=Math.atan2(roadX[i]-roadX[a],roadZ[i]-roadZ[a]);
+    const d2=Math.atan2(roadX[b]-roadX[i],roadZ[b]-roadZ[i]);
+    let dd=d2-d1;while(dd>Math.PI)dd-=TAU;while(dd<-Math.PI)dd+=TAU;
+    if(Math.abs(dd)<0.25)continue;
+    const sgn=dd>0?-1:1;
+    const o=ROAD_HALF+SHOULDER+3.2;
+    const gx=roadX[i]+roadNX[i]*o*sgn,gz=roadZ[i]+roadNZ[i]*o*sgn;
+    const gy=terrainHeight(gx,gz);
+    const g=new THREE.Group();
+    const pole=new THREE.Mesh(poleG,poleM);pole.position.y=1.3;pole.castShadow=true;g.add(pole);
+    const panel=new THREE.Mesh(new THREE.PlaneGeometry(1.5,1.5),
+      new THREE.MeshStandardMaterial({map:signCanvas(dd>0?'↰':'↱'),side:THREE.DoubleSide,roughness:0.7}));
+    panel.position.y=2.4;g.add(panel);
+    g.position.set(gx,gy,gz);
+    g.rotation.y=Math.atan2(-roadNX[i]*sgn,-roadNZ[i]*sgn);
+    scene.add(g);placed++;
+  }
+
+  // bushes
+  const bushG=new THREE.IcosahedronGeometry(1,0);
+  const bushM=new THREE.MeshStandardMaterial({color:0x35592f,roughness:1,flatShading:true});
+  const NB=700;
+  const bushes=new THREE.InstancedMesh(bushG,bushM,NB);
+  bushes.castShadow=true;
+  let nb=0,guard=0;
+  while(nb<NB&&guard<NB*30){
+    guard++;
+    const x=(Math.random()-0.5)*WORLD*0.8,z=(Math.random()-0.5)*WORLD*0.8;
+    if(Math.hypot(x,z)<LAKE.r*1.05)continue;
+    if(nearRoad(x,z,ROAD_HALF+SHOULDER+4))continue;
+    const h=terrainHeight(x,z);
+    if(h<LAKE.level+6||h>190)continue;
+    const s2=0.8+Math.random()*1.9;
+    p.set(x,h+s2*0.3,z);
+    q.setFromAxisAngle(new THREE.Vector3(0,1,0),Math.random()*TAU);
+    sc.set(s2*1.3,s2*0.85,s2*1.3);
+    mm.compose(p,q,sc);bushes.setMatrixAt(nb,mm);nb++;
+  }
+  bushes.count=nb;scene.add(bushes);
+})();
+
 /* start/finish gantry */
 (function gantry(){
   const g=new THREE.Group();
@@ -1110,6 +1267,7 @@ function applyConditions(key){
   scene.fog.density=c.dens;
   renderer.toneMappingExposure=c.exp;
   stars.material.opacity=c.stars;
+  if(typeof clouds!=='undefined')for(const cl of clouds){cl.material.opacity=c.stars>0.5?0.18:0.5;}
   rain.visible=!!c.rain;
   rainMat.opacity=0.5;
   for(const car of cars){
@@ -1577,6 +1735,7 @@ function stepWorld(dt){
   }
   updateSmoke(dt);
   updateRain(dt);
+  updateClouds(dt);
   if(race.state==='racing'&&player&&player.damage>0.5&&Math.random()<0.4)spawnSmoke(player.pos,player.damage);
 }
 let perfFrames=0,perfT0=0,perfDone=false;
