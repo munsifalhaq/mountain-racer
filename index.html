@@ -88,6 +88,13 @@ kbd{background:#1b2838;border:1px solid #2b3f57;border-radius:5px;padding:1px 6p
 #dash .gear{font-size:13px;font-weight:800;color:#7fe3a8;letter-spacing:.1em}
 #dash .rpm{height:5px;border-radius:4px;background:#1b2838;overflow:hidden;margin-top:8px}
 #dash .rpm i{display:block;height:100%;width:0;background:linear-gradient(90deg,#39d98a,#f2c94c 70%,#ff5a5a)}
+#hood{position:absolute;left:0;right:0;bottom:0;height:11%;pointer-events:none;display:none;
+  background:linear-gradient(180deg,var(--hpaint,#b0362a) 0%,#7d2318 42%,#43100a 100%);
+  clip-path:polygon(4.5% 0,95.5% 0,100% 100%,0 100%)}
+#hood:before{content:'';position:absolute;left:0;right:0;top:0;height:2px;
+  background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.75),rgba(255,255,255,0))}
+#hood:after{content:'';position:absolute;left:0;right:0;top:0;height:45%;
+  background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,0))}
 #dash .tach{position:relative;width:80px;height:80px;margin:0 0 8px auto;border-radius:50%;
   background:radial-gradient(circle at 50% 52%,#18232f 0 58%,#0b121a 59% 100%);
   border:1px solid rgba(120,170,220,.22);box-shadow:inset 0 0 14px rgba(0,0,0,.65)}
@@ -177,6 +184,7 @@ kbd{background:#1b2838;border:1px solid #2b3f57;border-radius:5px;padding:1px 6p
 </div>
 
 <div id="hud" class="hidden">
+  <div id="hood"></div>
   <div id="topbar">
     <div class="panel" id="lapbox"><div class="lbl">Lap</div><div class="big" id="lapnum">1/3</div><div class="sub" id="laptime">0:00.00</div></div>
     <div class="panel" id="posbox"><div class="lbl">Position</div><div class="big" id="posnum">1/4</div><div class="sub" id="bestlap">best —</div></div>
@@ -1462,8 +1470,9 @@ function updateCamera(dt){
   const fwd=car.forward;
   const spd=car.speed;
   player.mesh.visible=(camMode!==1&&camMode!==4);
+  const _hoodEl=document.getElementById('hood');if(_hoodEl)_hoodEl.style.display=(camMode===3?'block':'none');
   if(camMode>=3){
-    const off=camMode===3?new THREE.Vector3(0,1.52,1.12):new THREE.Vector3(0,0.78,2.55);
+    const off=camMode===3?new THREE.Vector3(0,1.26,2.30):new THREE.Vector3(0,0.78,2.55);
     off.applyAxisAngle(new THREE.Vector3(0,1,0),car.yaw);
     camera.position.set(car.pos.x+off.x,car.pos.y+off.y,car.pos.z+off.z);
     camera.rotation.set(0,0,0);
@@ -1625,6 +1634,7 @@ function startRace(){
     if(i===0&&selectedColor!==null)spec={...spec,color:selectedColor};
     const car=new Car(spec,i>0);
     car.spec.colorHex='#'+spec.color.toString(16).padStart(6,'0');
+    if(i===0)document.documentElement.style.setProperty('--hpaint',car.spec.colorHex);
     cars.push(car);
     if(i===0)player=car;
     else aiDrivers.push(new AIDriver(car,0.86+i*0.03));
@@ -1868,6 +1878,7 @@ function buildMenu(){
       document.querySelectorAll('#paintlist .chip').forEach(x=>{x.classList.remove('on');x.style.borderColor='#22344a';});
       d.classList.add('on');d.style.borderColor='#7fd4ff';
       selectedColor=hex;
+      document.documentElement.style.setProperty('--hpaint','#'+hex.toString(16).padStart(6,'0'));
     });
     pl.appendChild(d);
   });
