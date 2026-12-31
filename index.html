@@ -1641,11 +1641,6 @@ function updateCamera(dt){
     camPos.lerp(tgt,1-Math.pow(0.0015,dt));
     if(spd>34)camShake=Math.max(camShake,(spd-34)*0.012);
     camera.position.copy(camPos);
-    if(window.__closeup&&player){
-      const c=player;
-      camera.position.set(c.pos.x+2.6,c.pos.y+0.85,c.pos.z+2.6);
-      camera.lookAt(c.pos.x,c.pos.y+0.45,c.pos.z);
-    }
     if(camShake>0){
       camera.position.x+=(Math.random()-0.5)*camShake*0.5;
       camera.position.y+=(Math.random()-0.5)*camShake*0.4;
@@ -2031,6 +2026,11 @@ function tick(now){
     while(acc>=1/60&&steps<6){stepWorld(1/60);acc-=1/60;steps++;}
     if(acc>0.2)acc=0;
     updateCamera(dt);
+    if(window.__closeup&&player){
+      const c=player;
+      camera.position.set(c.pos.x+2.7,c.pos.y+0.75,c.pos.z+2.7);
+      camera.lookAt(c.pos.x,c.pos.y+0.42,c.pos.z);
+    }
     if(player)updateAudio(player);
   }
   if(player&&race.state!=='menu')updateHUD(dt);
