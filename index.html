@@ -876,13 +876,14 @@ class Car{
     // brake / reverse
     if(this.brake>0){
       if(vF>0.4)vF-=spec.brake*this.brake*dt;
-      else vF-=spec.accel*0.5*this.brake*dt;
+      else if(vF>-spec.top/3.6*0.3)vF-=spec.accel*0.34*this.brake*dt;
     }
     // resistance
     vF-=vF*Math.abs(vF)*0.0016*dt*60*(onRoad?1:2.2);
     vF-=vF*0.35*dt;
     if(this.handbrake)vF-=vF*1.1*dt;
-    vF=clamp(vF,-spec.top/3.6*0.35,maxSpeed*boost);
+    vF=clamp(vF,-spec.top/3.6*0.32,maxSpeed*boost);
+    this.vF=vF;
 
     // lateral grip (drift model)
     let gripK=surfaceGrip*(this.handbrake?0.28:1);
@@ -893,7 +894,7 @@ class Car{
     const ahead=terrainHeight(this.pos.x+fwd.x*3,this.pos.z+fwd.z*3);
     const behind=terrainHeight(this.pos.x-fwd.x*3,this.pos.z-fwd.z*3);
     const slope=(ahead-behind)/6;
-    if(this.grounded)vF-=slope*9.2*dt*1.9;
+    if(this.grounded)vF-=slope*9.2*dt*1.15;
 
     // steering
     const spd=Math.abs(vF);
@@ -1201,7 +1202,7 @@ function readInput(car){
   let steerTarget=0;
   if(kL||touch.left)steerTarget-=1;
   if(kR||touch.right)steerTarget+=1;
-  car.steer=lerp(car.steer,steerTarget,0.22);
+  car.steer=lerp(car.steer,steerTarget,clamp(physicsDt*11,0.08,1));
   car.throttle=(keys['KeyW']||keys['ArrowUp']||touch.gas)?1:0;
   car.brake=(keys['KeyS']||keys['ArrowDown']||touch.brake)?1:0;
   car.handbrake=!!(keys['Space']||touch.hand);
@@ -1383,7 +1384,7 @@ function updateHUD(dt){
   if(!player)return;
   const kmh=Math.round(player.kmh);
   $('spd').textContent=kmh;
-  $('gear').textContent=player.speed<0.5?'N':('G'+player.gear);
+  $('gear').textContent=(player.vF!==undefined&&player.vF<-0.6)?'R':(player.speed<0.5?'N':('G'+player.gear));
   $('rpmbar').style.width=clamp((player.rpm-800)/6400*100,2,100)+'%';
   $('dmgbar').style.width=clamp(100-player.damage*100,0,100)+'%';
   if(race.mode==='free'){
@@ -1526,7 +1527,7 @@ function stepWorld(dt){
   physicsDt=dt;
   updateRaceLogic(dt);
   for(const c of cars){
-    if(race.state==='countdown'){c.vel.set(0,0,0);c.vy=0;}
+    if(race.state==='countdown'){c.vel.set(0,0,0);c.vy=0;c.throttle=0;c.brake=1;}
     if(c!==player&&race.state==='racing'){
       const d=aiDrivers.find(a=>a.car===c);
       if(d)d.update(dt,performance.now()/1000);
@@ -1543,6 +1544,7 @@ function stepWorld(dt){
     const nr=nearestRoad(c.pos.x,c.pos.z);
     if(nr)c.roadIdx=nr.i;
     if(c!==player&&prevIdx>N_ROAD*0.72&&c.roadIdx<N_ROAD*0.28)c.lap++;
+    if(race.state==='countdown'){c.vel.set(0,0,0);c.vy=0;}
     // hard terrain crash: steep uphill at speed
     if(c.grounded&&c.speed>10){
       const fx=c.pos.x+Math.sin(c.yaw)*2.5,fz=c.pos.z+Math.cos(c.yaw)*2.5;
@@ -1576,7 +1578,7 @@ function tick(now){
   requestAnimationFrame(tick);
   checkPerf(now);
   const dtRaw=(now-lastT)/1000;lastT=now;
-  const dt=Math.min(dtRaw,0.06);
+  const dt=Math.min(dtRaw,0.1);
 
   if(race.state==='menu'||race.state==='done'){
     menuAngle+=dt*0.06;
@@ -1588,7 +1590,7 @@ function tick(now){
   }else if(race.state!=='paused'){
     acc+=dt;
     let steps=0;
-    while(acc>=1/60&&steps<4){stepWorld(1/60);acc-=1/60;steps++;}
+    while(acc>=1/60&&steps<6){stepWorld(1/60);acc-=1/60;steps++;}
     if(acc>0.2)acc=0;
     updateCamera(dt);
     if(player)updateAudio(player);
