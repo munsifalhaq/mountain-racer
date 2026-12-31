@@ -939,7 +939,7 @@ function buildCarModel(spec,opts){
   body.castShadow=true;body.receiveShadow=true;g.add(body);
 
   /* ---- greenhouse: raked windscreen, low roof, fast rear glass ---- */
-  const gp=[[0.16,0.99],[0.02,1.30],[-0.62,1.345],[-1.18,1.30],[-1.56,1.00]];
+  const gp=[[0.30,0.99],[0.06,1.29],[-0.70,1.335],[-1.28,1.30],[-1.66,1.00]];
   const gshape=new THREE.Shape();
   gshape.moveTo(gp[0][0],gp[0][1]);
   for(let i=1;i<gp.length;i++)gshape.lineTo(gp[i][0],gp[i][1]);
@@ -954,7 +954,7 @@ function buildCarModel(spec,opts){
 
   // painted roof skin over the glasshouse
   const roof=new THREE.Mesh(new THREE.BoxGeometry(1.44,0.05,0.86),bodyMat);
-  roof.position.set(0,1.35,-0.30);roof.rotation.x=-0.01;g.add(roof);
+  roof.position.set(0,1.34,-0.34);roof.rotation.x=-0.01;g.add(roof);
   // A/B/C pillars hint
   for(const s of [1,-1]){
     const ap=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.34,0.10),bodyMat);
@@ -964,6 +964,7 @@ function buildCarModel(spec,opts){
   }
 
   /* ---- wheel arches + wheels ---- */
+  const wellG=new THREE.CylinderGeometry(0.43,0.43,0.34,24,1);wellG.rotateZ(Math.PI/2);
   const archG=new THREE.TorusGeometry(0.47,0.065,8,24,Math.PI);
   archG.rotateY(Math.PI/2);
   const wheels=[];
@@ -990,6 +991,7 @@ function buildCarModel(spec,opts){
   };
   for(const s of [1,-1]){
     for(const z of [1.41,-1.41]){
+      const well=new THREE.Mesh(wellG,trimMat);well.position.set(0.80*s,0.36,z);g.add(well);
       const arch=new THREE.Mesh(archG,bodyMat);
       arch.position.set(0.95*s,0.37,z);g.add(arch);
       mkWheel(0.80*s,z,z>0);
@@ -997,8 +999,12 @@ function buildCarModel(spec,opts){
   }
 
   /* ---- face: grille, lights, splitter, diffuser ---- */
-  const grille=new THREE.Mesh(new THREE.BoxGeometry(1.02,0.17,0.07),trimMat);
-  grille.position.set(0,0.60,2.28);g.add(grille);
+  const grille=new THREE.Mesh(new THREE.BoxGeometry(1.18,0.26,0.07),trimMat);
+  grille.position.set(0,0.62,2.29);g.add(grille);
+  const grilleBar=new THREE.Mesh(new THREE.BoxGeometry(1.16,0.04,0.09),new THREE.MeshStandardMaterial({color:0x9aa6b2,metalness:0.9,roughness:0.3}));
+  grilleBar.position.set(0,0.68,2.30);g.add(grilleBar);
+  const intake=new THREE.Mesh(new THREE.BoxGeometry(1.30,0.10,0.07),trimMat);
+  intake.position.set(0,0.44,2.24);g.add(intake);
   const splitter=new THREE.Mesh(new THREE.BoxGeometry(1.80,0.06,0.30),trimMat);
   splitter.position.set(0,0.29,2.10);g.add(splitter);
   const diffuser=new THREE.Mesh(new THREE.BoxGeometry(1.58,0.13,0.30),trimMat);
@@ -1010,8 +1016,10 @@ function buildCarModel(spec,opts){
   const tailMat=new THREE.MeshStandardMaterial({color:0xff2b2b,emissive:0xff1010,emissiveIntensity:1.5,roughness:0.3});
   const headlights=[],brakeLights=[];
   for(const s of [1,-1]){
-    const hl=new THREE.Mesh(new THREE.BoxGeometry(0.38,0.11,0.09),headMat);
-    hl.position.set(0.62*s,0.80,2.24);hl.rotation.y=0.06*s;g.add(hl);headlights.push(hl);
+    const hls=new THREE.Mesh(new THREE.BoxGeometry(0.46,0.17,0.06),trimMat);
+    hls.position.set(0.62*s,0.86,2.25);hls.rotation.y=0.05*s;g.add(hls);
+    const hl=new THREE.Mesh(new THREE.BoxGeometry(0.40,0.12,0.10),headMat);
+    hl.position.set(0.62*s,0.86,2.28);hl.rotation.y=0.05*s;g.add(hl);headlights.push(hl);
     const tl=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.09,0.07),tailMat);
     tl.position.set(0.60*s,0.88,-2.31);g.add(tl);brakeLights.push(tl);
     const mir=new THREE.Mesh(new THREE.BoxGeometry(0.14,0.07,0.09),bodyMat);
@@ -1811,7 +1819,7 @@ function buildQualityUI(){
     const d=document.createElement('div');
     d.className='chip'+(quality===k?' on':'');
     d.textContent=k.charAt(0).toUpperCase()+k.slice(1);
-    d.addEventListener('click',()=>applyQuality(k));
+    d.addEventListener('click',()=>{qualityManual=true;perfDone=true;applyQuality(k);});
     ql.appendChild(d);
   });
 }
@@ -2039,23 +2047,19 @@ function stepWorld(dt){
   updateClouds(dt);
   if(race.state==='racing'&&player&&player.damage>0.5&&Math.random()<0.4)spawnSmoke(player.pos,player.damage);
 }
-let perfFrames=0,perfT0=0,perfDone=false;
+let perfFrames=0,perfT0=0,perfDone=false,qualityManual=false;
 function checkPerf(now){
-  if(perfDone||race.state!=='racing')return;
+  if(perfDone||qualityManual)return;
+  // only judge performance while the car is actually being driven
+  if(race.state!=='racing'||!player||player.speed<6){perfT0=0;perfFrames=0;return;}
   if(!perfT0){perfT0=now;perfFrames=0;return;}
-  if(now-perfT0<1800)return;              // let shaders warm up first
+  const el=now-perfT0;
+  if(el<2000)return;                     // let shaders and physics settle first
   perfFrames++;
-  if(now-perfT0>4800){
-    const fps=perfFrames/3;
+  if(el>6000){
+    const fps=perfFrames/(el/1000);
     perfDone=true;
-    if(fps<20){
-      renderer.shadowMap.enabled=false;
-      sun.castShadow=false;
-      renderer.setPixelRatio(1);
-      renderer.setSize(window.innerWidth,window.innerHeight);
-      scene.traverse(o=>{if(o.material){const m=Array.isArray(o.material)?o.material:[o.material];m.forEach(x=>x.needsUpdate=true);}});
-      toast('LOW GRAPHICS','auto-tuned for smooth play',2);
-    }
+    if(fps<18){applyQuality('low');toast('LOW GRAPHICS','auto-tuned for smooth play',2);}
   }
 }
 function tick(now){
