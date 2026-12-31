@@ -679,7 +679,7 @@ function nearRoad(x,z,r){const n=nearestRoad(x,z);return n&&n.d<r;}
 
 /* ---------- distant mountain ranges ---------- */
 (function farPeaks(){
-  const N=54;
+  const N=34;
   const rockG=new THREE.ConeGeometry(1,1,7,1);
   rockG.translate(0,0.5,0);
   const rockM=new THREE.MeshStandardMaterial({color:0x5b6470,roughness:1,flatShading:true,fog:true});
@@ -691,15 +691,15 @@ function nearRoad(x,z,r){const n=nearestRoad(x,z);return n&&n.d<r;}
   while(n<N&&guard<N*20){
     guard++;
     const a=Math.random()*TAU;
-    const r=3000+Math.random()*1900;
-    const h=650+Math.random()*1250;
-    const rad=h*(0.5+Math.random()*0.5);
-    pos.set(Math.cos(a)*r,-40,Math.sin(a)*r);
+    const r=4300+Math.random()*2000;
+    const h=260+Math.random()*520;
+    const rad=h*(1.1+Math.random()*0.9);
+    pos.set(Math.cos(a)*r,-70,Math.sin(a)*r);
     q.setFromAxisAngle(new THREE.Vector3(0,1,0),Math.random()*TAU);
     sc.set(rad,h,rad);
     m.compose(pos,q,sc);rock.setMatrixAt(n,m);
-    pos.y=-40+h*0.66;
-    sc.set(rad*0.42,h*0.34,rad*0.42);
+    pos.y=-70+h*0.68;
+    sc.set(rad*0.5,h*0.32,rad*0.5);
     m.compose(pos,q,sc);snow.setMatrixAt(n,m);
     n++;
   }
