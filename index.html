@@ -67,6 +67,7 @@ kbd{background:#1b2838;border:1px solid #2b3f57;border-radius:5px;padding:1px 6p
   border-radius:14px;backdrop-filter:blur(8px)}
 #topbar{top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));
   right:calc(10px + env(safe-area-inset-right));display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+#topbar .panel{position:relative}
 #lapbox{padding:9px 14px;min-width:132px}
 #lapbox .lbl{font-size:9px;letter-spacing:.22em;color:#8ba0b7;text-transform:uppercase}
 #lapbox .big{font-size:24px;font-weight:800;letter-spacing:.02em;line-height:1.15}
@@ -152,7 +153,7 @@ kbd{background:#1b2838;border:1px solid #2b3f57;border-radius:5px;padding:1px 6p
       <div class="chip" data-cond="fog">Fog</div>
     </div>
     <div class="row"><button class="btn" id="startbtn">Start engine</button>
-      <button class="btn ghost" id="resumebtn">Back to menu</button></div>
+      </div>
     <div class="help">
       <b>Keyboard</b> — <kbd>W</kbd>/<kbd>↑</kbd> throttle · <kbd>S</kbd>/<kbd>↓</kbd> brake &amp; reverse · <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> steer ·
       <kbd>Space</kbd> handbrake · <kbd>Shift</kbd> nitro · <kbd>C</kbd> camera · <kbd>R</kbd> reset · <kbd>P</kbd> pause · <kbd>M</kbd> sound<br>
@@ -250,14 +251,14 @@ function ridged(x,y,oct=5){
 
 /* ---------- world constants ---------- */
 const WORLD=4200;            // terrain extent
-const SEG=300;               // terrain grid
+const SEG=190;               // terrain grid
 const ROAD_HALF=7.4;         // road half width
 const SHOULDER=2.6;
 const N_ROAD=1400;           // road samples
 
 const app=document.getElementById('app');
 const renderer=new THREE.WebGLRenderer({antialias:window.devicePixelRatio<2,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.6));
 renderer.setSize(window.innerWidth,window.innerHeight);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
@@ -296,9 +297,9 @@ scene.add(sky);
 /* ---------- lights ---------- */
 const sun=new THREE.DirectionalLight(0xfff0d8,2.2);
 sun.castShadow=true;
-sun.shadow.mapSize.set(2048,2048);
+sun.shadow.mapSize.set(1024,1024);
 const sc=sun.shadow.camera;
-sc.near=1;sc.far=520;sc.left=-140;sc.right=140;sc.top=140;sc.bottom=-140;
+sc.near=1;sc.far=420;sc.left=-95;sc.right=95;sc.top=95;sc.bottom=-95;
 sun.shadow.bias=-0.0008;
 sun.shadow.normalBias=0.6;
 scene.add(sun);scene.add(sun.target);
@@ -580,7 +581,7 @@ scene.add(scenery);
 function nearRoad(x,z,r){const n=nearestRoad(x,z);return n&&n.d<r;}
 
 (function pines(){
-  const N=1500;
+  const N=950;
   const trunkG=new THREE.CylinderGeometry(0.32,0.5,3.2,5);
   trunkG.translate(0,1.6,0);
   const folG=new THREE.ConeGeometry(2.4,9,7);
@@ -616,7 +617,7 @@ function nearRoad(x,z,r){const n=nearestRoad(x,z);return n&&n.d<r;}
 })();
 
 (function rocks(){
-  const N=380;
+  const N=250;
   const g=new THREE.IcosahedronGeometry(1,1);
   const m=new THREE.MeshStandardMaterial({color:0x726c62,roughness:1,flatShading:true});
   const inst=new THREE.InstancedMesh(g,m,N);
@@ -764,6 +765,20 @@ function buildCarModel(spec){
     const stand=new THREE.Mesh(new THREE.BoxGeometry(0.08,0.28,0.3),darkMat);
     stand.position.set(0.66*s,1.12,-2.0);g.add(stand);
   }
+
+  // haunches + skirts + splitter
+  for(const s of [1,-1]){
+    const haunch=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.5,1.5),bodyMat);
+    haunch.position.set(0.92*s,0.72,-1.05);haunch.castShadow=true;g.add(haunch);
+    const fenderF=new THREE.Mesh(new THREE.BoxGeometry(0.28,0.42,1.2),bodyMat);
+    fenderF.position.set(0.9*s,0.72,1.4);g.add(fenderF);
+    const skirt=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.16,2.6),darkMat);
+    skirt.position.set(1.0*s,0.4,0);g.add(skirt);
+  }
+  const splitter=new THREE.Mesh(new THREE.BoxGeometry(1.86,0.07,0.5),darkMat);
+  splitter.position.set(0,0.34,2.16);g.add(splitter);
+  const diffuser=new THREE.Mesh(new THREE.BoxGeometry(1.7,0.22,0.4),darkMat);
+  diffuser.position.set(0,0.4,-2.2);g.add(diffuser);
 
   // lights
   const headMat=new THREE.MeshStandardMaterial({color:0xfff6dd,emissive:0xfff0c8,emissiveIntensity:1.4});
@@ -1511,6 +1526,7 @@ function stepWorld(dt){
   physicsDt=dt;
   updateRaceLogic(dt);
   for(const c of cars){
+    if(race.state==='countdown'){c.vel.set(0,0,0);c.vy=0;}
     if(c!==player&&race.state==='racing'){
       const d=aiDrivers.find(a=>a.car===c);
       if(d)d.update(dt,performance.now()/1000);
@@ -1538,8 +1554,27 @@ function stepWorld(dt){
   updateRain(dt);
   if(race.state==='racing'&&player&&player.damage>0.5&&Math.random()<0.4)spawnSmoke(player.pos,player.damage);
 }
+let perfFrames=0,perfT0=0,perfDone=false;
+function checkPerf(now){
+  if(perfDone||race.state!=='racing')return;
+  if(!perfT0){perfT0=now;perfFrames=0;return;}
+  perfFrames++;
+  if(now-perfT0>3000){
+    const fps=perfFrames/((now-perfT0)/1000);
+    perfDone=true;
+    if(fps<26){
+      renderer.shadowMap.enabled=false;
+      sun.castShadow=false;
+      renderer.setPixelRatio(1);
+      renderer.setSize(window.innerWidth,window.innerHeight);
+      scene.traverse(o=>{if(o.material){const m=Array.isArray(o.material)?o.material:[o.material];m.forEach(x=>x.needsUpdate=true);}});
+      toast('LOW GRAPHICS','auto-tuned for smooth play',2);
+    }
+  }
+}
 function tick(now){
   requestAnimationFrame(tick);
+  checkPerf(now);
   const dtRaw=(now-lastT)/1000;lastT=now;
   const dt=Math.min(dtRaw,0.06);
 
