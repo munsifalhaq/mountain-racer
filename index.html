@@ -1311,9 +1311,39 @@ function dominantBodyColor(img){
     return {r,g,b};
   }catch(e){return null;}
 }
-function repaintModel(root,hex){
+function bodyColorKey(root){
+  let tex=null,mesh=null,best=-1;
+  root.traverse(o=>{
+    if(o.isMesh&&o.material&&o.material.map&&!tex)tex=o.material.map;
+    if(o.isMesh&&o.geometry&&o.geometry.attributes&&o.geometry.attributes.uv){
+      const n=o.geometry.attributes.position.count;
+      if(n>best){best=n;mesh=o;}
+    }
+  });
+  if(!tex||!tex.image||!mesh)return null;
+  const img=tex.image;
+  const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+  const x=c.getContext('2d');x.drawImage(img,0,0);
+  const d=x.getImageData(0,0,c.width,c.height).data;
+  const uv=mesh.geometry.attributes.uv, pos=mesh.geometry.attributes.position;
+  const counts={};
+  const step=Math.max(1,Math.floor(pos.count/600));
+  for(let i=0;i<pos.count;i+=step){
+    const u=((uv.getX(i)%1)+1)%1, v=((uv.getY(i)%1)+1)%1;
+    const px=Math.min(c.width-1,Math.floor(u*c.width));
+    const py=Math.min(c.height-1,Math.floor(v*c.height));
+    const o=(py*c.width+px)*4;
+    const k=((d[o]>>3)<<10)|((d[o+1]>>3)<<5)|(d[o+2]>>3);
+    counts[k]=(counts[k]||0)+1;
+  }
+  let bk=null,bn=0;
+  for(const k in counts)if(counts[k]>bn){bn=counts[k];bk=k;}
+  if(bk===null)return null;
+  return {r:((bk>>10)&31)*8+4,g:((bk>>5)&31)*8+4,b:(bk&31)*8+4};
+}
+function repaintModel(root,hex,key){
   const target=new THREE.Color(hex);
-  const carPaletteColor=CAR_MODEL_BODY_RGB;
+  const carPaletteColor=key||CAR_MODEL_BODY_RGB;
   root.traverse(o=>{
     if(!o.isMesh||!o.material)return;
     const mats=Array.isArray(o.material)?o.material:[o.material];
@@ -1326,7 +1356,7 @@ function repaintModel(root,hex){
       const fr=carPaletteColor.r,fg=carPaletteColor.g,fb=carPaletteColor.b;
       const tr=Math.round(target.r*255),tg=Math.round(target.g*255),tb=Math.round(target.b*255);
       for(let i=0;i<p.length;i+=4){
-        if(Math.abs(p[i]-fr)<28&&Math.abs(p[i+1]-fg)<28&&Math.abs(p[i+2]-fb)<28){
+        if(Math.abs(p[i]-fr)<34&&Math.abs(p[i+1]-fg)<34&&Math.abs(p[i+2]-fb)<34){
           p[i]=tr;p[i+1]=tg;p[i+2]=tb;
         }
       }
@@ -1349,7 +1379,7 @@ function decorateWithGLB(g,gltf,spec,O){
     root.scale.setScalar(k);
     root.position.y=-box.min.y*k;
     root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=false;}});
-    repaintModel(root,spec.color);
+    repaintModel(root,spec.color,USE_KENNEY?bodyColorKey(root):CAR_MODEL_BODY_RGB);
     // hide the procedural body but keep its lights
     g.children.forEach(c=>{if(c.isMesh||c.isGroup)c.visible=false;});
     // wheel nodes -> wrappers the physics already knows how to spin
